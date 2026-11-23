@@ -91,12 +91,12 @@ if (Test-Path (Join-Path $src ".git")) {
 }
 
 $targets = @(
-    "$env:USERPROFILE\.claude\skills\native-game-re",                 # Claude Code
-    "$env:USERPROFILE\.cursor\skills\native-game-re",                 # Cursor CLI
-    "$env:USERPROFILE\.config\opencode\skills\native-game-re",        # OpenCode CLI
-    "$env:USERPROFILE\.gemini\antigravity\skills\native-game-re",     # Antigravity
-    "$env:USERPROFILE\.gemini\antigravity-cli\skills\native-game-re", # Antigravity CLI
-    "$env:USERPROFILE\.codex\skills\native-game-re"                   # Codex CLI
+    "$env:USERPROFILE\.claude\skills\native-game-re",                 
+    "$env:USERPROFILE\.cursor\skills\native-game-re",                 
+    "$env:USERPROFILE\.config\opencode\skills\native-game-re",        
+    "$env:USERPROFILE\.gemini\antigravity\skills\native-game-re",     
+    "$env:USERPROFILE\.gemini\antigravity-cli\skills\native-game-re", 
+    "$env:USERPROFILE\.codex\skills\native-game-re"                   
 )
 
 foreach ($dst in $targets) {
@@ -107,7 +107,7 @@ foreach ($dst in $targets) {
     if (Test-Path $dst) {
         $item = Get-Item $dst -Force
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            [IO.Directory]::Delete($dst) # Unlink old junction without touching source files
+            [IO.Directory]::Delete($dst) 
         } else {
             Remove-Item $dst -Recurse -Force
         }
