@@ -59,6 +59,7 @@ for dst in \
   "$HOME/.cursor/skills/native-game-re" \
   "$HOME/.config/opencode/skills/native-game-re" \
   "$HOME/.gemini/antigravity/skills/native-game-re" \
+  "$HOME/.gemini/antigravity-cli/skills/native-game-re" \
   "$HOME/.codex/skills/native-game-re"
 do
   mkdir -p "$(dirname "$dst")"
@@ -90,11 +91,12 @@ if (Test-Path (Join-Path $src ".git")) {
 }
 
 $targets = @(
-    "$env:USERPROFILE\.claude\skills\native-game-re",             # Claude Code
-    "$env:USERPROFILE\.cursor\skills\native-game-re",             # Cursor CLI
-    "$env:USERPROFILE\.config\opencode\skills\native-game-re",    # OpenCode CLI
-    "$env:USERPROFILE\.gemini\antigravity\skills\native-game-re", # Antigravity CLI
-    "$env:USERPROFILE\.codex\skills\native-game-re"               # Codex CLI
+    "$env:USERPROFILE\.claude\skills\native-game-re",                 # Claude Code
+    "$env:USERPROFILE\.cursor\skills\native-game-re",                 # Cursor CLI
+    "$env:USERPROFILE\.config\opencode\skills\native-game-re",        # OpenCode CLI
+    "$env:USERPROFILE\.gemini\antigravity\skills\native-game-re",     # Antigravity
+    "$env:USERPROFILE\.gemini\antigravity-cli\skills\native-game-re", # Antigravity CLI
+    "$env:USERPROFILE\.codex\skills\native-game-re"                   # Codex CLI
 )
 
 foreach ($dst in $targets) {
