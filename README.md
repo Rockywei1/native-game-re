@@ -4,35 +4,42 @@
 
 # native-game-re
 
-An Agent Skill (`SKILL.md` + per-engine playbooks) for Windows native systems programming, binary reverse engineering, real-time performance optimization, crash forensics, and game-engine tooling.
+An Agent Skill (`SKILL.md` + modular engine and discipline playbooks) for cross-genre binary reverse engineering, disk archive & replay unpacking, network packet capture and wire-protocol dissection, cipher/codec interoperability recovery, clean-room local/offline server emulation, crash forensics, and real-time diagnostic tooling across both **active online games** and **legacy/end-of-life (EOL) titles**.
 
-It forces coding agents to work from verified artifacts instead of guessing offsets, fabricating AOB signatures, ignoring ABI/thread boundaries, or reporting unverified builds and runtime behavior.
+It forces coding agents to work from verified artifacts instead of fabricating offsets, opcodes, packet schemas, or crypto parameters—separating measured facts from reconstructed server logic and enforcing falsification gates before marking anything verified.
 
 ## What It Enforces
 
-When generating native tooling, memory readers, hooks, overlays, or crash analyses, LLMs fail in predictable ways. `native-game-re` turns those failure modes into explicit gates:
+When generating unpackers, protocol dissectors, instrumentation harnesses, local server emulators, diagnostic overlays, or crash analyses, LLMs fail in predictable ways. `native-game-re` turns those failure modes into explicit engineering gates:
 
-- **Zero fabricated target data**: Offsets, AOBs, struct layouts, vtable indices, prototypes, and enum values must trace back to a supplied binary, dump, header, log, or live observation; anything unverified stays `UNKNOWN`. Build-dependent values live in one config/resolver module with Build ID and address kind (`file offset`, `RVA`, or `runtime VA`).
-- **Mandatory Phase-0 triage**: Fingerprint architecture, PE/ASLR/CFG flags, CRT ABI, PDB/RTTI residue, packer/anti-debug tier (`DR0`–`DR3` / `PAGE_GUARD` traps vs. passive `.text` CRCs), graphics backend (`d3d11`, `d3d12`, `dxgi`, `vulkan-1`, `opengl32`), input path, and threading model before touching engine-specific chains.
-- **Low-level ABI & hook contracts**: Enforce Windows x64 stack alignment, shadow space, `XMM6`–`XMM15` preservation, MSVC hidden-return registers (`RCX` = `this`, `RDX` = sret), RIP-relative trampoline relocation, `vtable[-1]` (`RTTICompleteObjectLocator*`) preservation on VMT clones, batched external reads, and rollback/quiescence on unload.
-- **144Hz real-time hot-path discipline**: Targets a `6.9 ms` frame budget (`<= 1.5 ms` total CPU budget for overlay/tooling). Bans per-frame heap churn (`std::string`, `std::ostringstream`, reallocations), per-item mutexes or map lookups, heavy CPU procedural geometry, unfiltered hook re-entry, and off-thread engine mutations (`Present` reads double-buffered immutable snapshots only).
-- **Two-phase design & falsification gates**: Major subsystems/hot-path refactors require a brief Phase-1 design (data flow, thread ownership, per-frame budget) first. Pointers/AOBs must match uniquely (`count == 1`) across ASLR restarts; `ViewMatrix` must pass yaw/pitch, `w <= 0` rejection, resize, and non-shadow/minimap checks; entity lists must survive spawn, despawn, map reload, and slot recycling.
-- **Grounded reporting**: Every code deliverable reports exact `Files`, `Build` (command + real exit code), `Isolated checks`, and `Live target verification` (`not verified on live target` + shortest next step if unrun). Crash forensics reports require module timestamp/build ID, exact `module+RVA`, faulting disassembly with register causal chain, and an explicit line between crash-site evidence and async/race hypotheses.
+- **Lowest-friction path & first-use plain-language bridge**: Evaluates solutions in ascending order of complexity before acting—official scripting/addon APIs and offline replays first, then read-only disk unpacking, passive capture/proxy, local application-boundary instrumentation, and finally full static binary RE or server emulation. Introduces unfamiliar RE/protocol concepts in 1–2 plain sentences on first use in a session without repeating primers later.
+- **Zero fabricated target data & four-way epistemic separation**: Memory offsets, AOBs, archive TOCs, packet opcodes, wire bit-widths, Protobuf tags, and cipher keys must trace back to a supplied binary, archive, replay, `.pcapng`, instrumentation log, or live local test run; anything unverified stays `UNKNOWN`. Explicitly separates (1) user-provided facts, (2) measured facts, (3) `SYNTHESIZED` server-only gameplay logic (externalized to editable configs), and (4) assumptions. Build-dependent constants live in one build-pinned config/resolver file.
+- **Mandatory Phase-0 triage & cross-platform ABI contracts**: Fingerprints OS/arch (`x64`/`x86`/`ARM64`), PE/ELF/Mach-O build ID and patch cadence, official scripting/replay surfaces, archive containers, runtime protection tier, game genre/network topology, and serialization/crypto layers before touching engine-specific chains. Enforces both Windows x64 MSVC ABI (`XMM6`–`XMM15`, shadow space, hidden-return registers, `vtable[-1]` preservation) and Linux/Android ARM64 AAPCS64 rules.
+- **Read-only unpacking, plaintext-boundary capture & protocol gates**: Treats game archives and replays strictly read-only with bounds and decompression-bomb checks. Prefers offline replays (`.dem`/`.replay`) and passive capture before escalating to local diagnostic proxies or application-boundary logging; prohibits blind guessing on high-entropy ciphertext. Dissectors must achieve `0` unexplained trailing bytes and bit-exact round-trip identity (`memcmp == 0`), with cross-patch semantic anchors for active online titles.
+- **Clean-room server emulation ladder (`M0`–`M3`)**: Supports dual-track acquisition (baseline captures when a live/listen server exists, or static `S->C` recovery from client receive handlers for EOL titles) and enforces strict staged convergence—`M0` connectivity/framing, `M1` auth/lobby, `M2` empty world entry with movement and keepalive (`>= 3` cycles), and `M3` data-driven gameplay seeded from unpacked client tables plus tagged `SYNTHESIZED` rules.
+- **Modular playbook load cap & 144Hz diagnostic overlay discipline**: Caps context loading to at most **1 engine playbook + 1 current-phase discipline playbook** per phase to prevent instruction dilution and stack conflicts. Real-time graphics/UI overlays (`references/rendering-overlay.md`) enforce a `6.9 ms` 144Hz frame budget (`<= 1.5 ms` overlay CPU), zero per-frame heap churn, double-buffered read-only `Present` snapshots, and strict UI focus arbitration.
+- **Closed-loop human-in-the-loop workflow & grounded reporting**: When no CLI/MCP access is available, outputs one minimal copy-pasteable extraction command instead of stalling. Code deliverables report exact `Files`, `Build` (command + real exit code), `Isolated checks`, and `Live target verification`. Protocol/archive specs, crash forensics, and paused tasks follow standardized schemas—including a fixed 6-section `HANDOFF.md` for seamless multi-session resumption.
 
 ## Repository Layout
 
 ```text
 .
-├── LICENSE                       # MIT License
+├── LICENSE                                      # MIT License
 ├── README.md
-├── SKILL.md                      # Core rules: anti-hallucination, Phase-0 triage, x64 ABI/hooks, 144Hz hot-path bans, reports
+├── SKILL.md                                     # Core rules: lowest-friction ladder, anti-hallucination, Phase-0, cross-platform ABI, gates & handoff
 ├── assets/
-│   └── logo.png                  # Project banner logo
+│   └── logo.png                                 # Project banner logo
 └── references/
-    ├── ue.md                     # UE4/UE5: version gates, IoStore, pointer indirection, GC flags, GameThread affinity, camera/skeletons
-    ├── unity.md                  # Unity IL2CPP & Mono: m_CachedPtr, hidden MethodInfo* ABI, GC/thread attach, DontDestroyOnLoad, DOTS/ECS
-    ├── source2.md                # Source 2: runtime Schema, dynamic CEntityIdentity stride, CHandle serials, worker safety, DX11/Vulkan NDC
-    └── custom-emulated.md        # Unknown/custom/emulated: DX12/Vulkan ring buffers, stripped/no-RTTI clustering, endianness, rollback netcode
+    ├── ue.md                                    # Engine — UE4/UE5: version gates, IoStore/.pak, GC/GameThread safety, UNetDriver replication, replays
+    ├── unity.md                                 # Engine — Unity IL2CPP & Mono: Windows/Android ARM64 ABI, MethodInfo*, DOTS/ECS, AssetBundles, C# net stacks
+    ├── source2.md                               # Engine — Source 2: runtime Schema, CEntityIdentity stride, .vpk, .dem replays, Protobuf/NetChan, server.dll
+    ├── custom-emulated.md                       # Engine — Unknown/custom/retro/mobile/emulated: scripting APIs, stripped clustering, Android ELF, GGPO rollback
+    ├── asset-unpacking.md                       # Discipline — Read-only archive/APK/replay unpacking, VFS loader tracing, hash recovery, JSON/SQLite export
+    ├── net-capture-instrumentation.md           # Discipline — Replays/Wireshark triage, entropy checks, local diagnostic proxies, plaintext-boundary logging
+    ├── game-protocols.md                        # Discipline — TCP framing, KCP/RakNet/ENet stripping, bitstreams, Protobuf, cross-patch opcode anchoring
+    ├── crypto-codecs.md                         # Discipline — Standard & customized cipher fingerprinting (x86/ARM64), custom LZ, pure-code vs. emulation
+    ├── server-emulation.md                      # Discipline — Dual-track local/offline server emulation, reversible 127.0.0.1 redirection, M0–M3 milestones
+    └── rendering-overlay.md                     # Discipline — Diagnostic HUD / Mod UI / replay visualizer 144Hz hot-path bans, snapshots & W2S gates
 ```
 
 ## Installation
@@ -60,6 +67,7 @@ for dst in \
   "$HOME/.config/opencode/skills/native-game-re" \
   "$HOME/.gemini/antigravity/skills/native-game-re" \
   "$HOME/.gemini/antigravity-cli/skills/native-game-re" \
+  "$HOME/.gemini/config/skills/native-game-re" \
   "$HOME/.codex/skills/native-game-re"
 do
   mkdir -p "$(dirname "$dst")"
@@ -91,12 +99,13 @@ if (Test-Path (Join-Path $src ".git")) {
 }
 
 $targets = @(
-    "$env:USERPROFILE\.claude\skills\native-game-re",                 
-    "$env:USERPROFILE\.cursor\skills\native-game-re",                 
-    "$env:USERPROFILE\.config\opencode\skills\native-game-re",        
-    "$env:USERPROFILE\.gemini\antigravity\skills\native-game-re",     
-    "$env:USERPROFILE\.gemini\antigravity-cli\skills\native-game-re", 
-    "$env:USERPROFILE\.codex\skills\native-game-re"                   
+    "$env:USERPROFILE\.claude\skills\native-game-re",                 # Claude Code
+    "$env:USERPROFILE\.cursor\skills\native-game-re",                 # Cursor CLI
+    "$env:USERPROFILE\.config\opencode\skills\native-game-re",        # OpenCode CLI
+    "$env:USERPROFILE\.gemini\antigravity\skills\native-game-re",     # Antigravity
+    "$env:USERPROFILE\.gemini\antigravity-cli\skills\native-game-re", # Antigravity CLI
+    "$env:USERPROFILE\.gemini\config\skills\native-game-re",          # Antigravity CLI (Global Config)
+    "$env:USERPROFILE\.codex\skills\native-game-re"                   # Codex CLI
 )
 
 foreach ($dst in $targets) {
@@ -107,7 +116,7 @@ foreach ($dst in $targets) {
     if (Test-Path $dst) {
         $item = Get-Item $dst -Force
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            [IO.Directory]::Delete($dst) 
+            [IO.Directory]::Delete($dst) # Unlink old junction without touching source files
         } else {
             Remove-Item $dst -Recurse -Force
         }
@@ -117,10 +126,14 @@ foreach ($dst in $targets) {
 }
 ```
 
-## Defaults & Extending
+## Task-Routed Defaults & Extending
 
-- **Default stack**: New native Windows projects default to `C++17` (or `C++20` where the repo uses it) / `MSVC` / `x64` / `Windows 10`, alongside `C`, `C#`, `Rust`, `Python`, `Lua/Luau`, `D3D9/11/12`, `DXGI`, `Vulkan`, `OpenGL`, `ImGui`, and workflows across `IDA`, `Ghidra`, `Binary Ninja`, `x64dbg`, `Cheat Engine`, `ReClass.NET`, `System Informer`, `WinDbg`, `Tracy`, `RenderDoc`, `Il2CppDumper`/`Cpp2IL`, `UE4SS`/`Dumper-7`, `Frida`, and `Wireshark`.
-- **Extending**: Add engine-specific notes as a standalone file under `references/` and register it in Section 7 of [SKILL.md](SKILL.md).
+- **Task-routed stacks**:
+  - *Native instrumentation, binary loaders & diagnostic overlays (Windows)*: `C++17` / `MSVC` / `x64` / `Windows 10` (strictly defaulting to `C++17` with `/std:c++17` or `CMAKE_CXX_STANDARD 17` unless an upstream repo requires `C++20`), alongside `C`, `D3D9/11/12`, `DXGI`, `Vulkan`, `OpenGL`, and `ImGui`.
+  - *Archive unpackers, replay/packet dissectors & protocol prototypes*: `Python 3`, `Rust`, and `Lua`/`Luau` (Wireshark dissectors, game addon scripting).
+  - *Clean-room server emulators*: `Python`, `C# (.NET)`, `Go`, `Rust`, or `C++17` (`Asio`) with externalized data configs.
+- **Tooling coverage**: `IDA`, `Ghidra` (headless/MCP), `Binary Ninja`, `x64dbg`, `Cheat Engine`, `ReClass.NET`, `System Informer`, `WinDbg`, `Frida`, `Wireshark`/`tshark`, `mitmproxy`, `Fiddler`, `Scapy`, `CyberChef`, `Kaitai Struct`, `QuickBMS`/`FModel`/`AssetStudio`/`EsoExtractData`, `Il2CppDumper`/`Cpp2IL`, `UE4SS`/`Dumper-7`, `Unicorn`/`Unidbg`, `Tracy`, and `RenderDoc`.
+- **Extending**: Add a new engine or discipline playbook as a standalone file under `references/` and register it in **Section 8** of [SKILL.md](SKILL.md). Keep each active phase within the 1–2 playbook load cap so core verification rules stay focused.
 
 ## License
 

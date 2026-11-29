@@ -1,9 +1,9 @@
 # Unreal Engine 4 / 5 Playbook
 
-All structures and chains below are starting hypotheses to be confirmed on the exact target build.
+All structures and chains below are starting hypotheses to be confirmed on the exact target build. For 144Hz graphics overlay rules and W2S verification gates, also load `references/rendering-overlay.md` only when building rendering tooling.
 
 ## 1. Version Gates & Packaging (Confirm First)
-Determine the exact minor version via PE FileVersion, engine build strings, or `FEngineVersion` xrefs:
+Determine the exact minor version via PE/ELF FileVersion, engine build strings, or `FEngineVersion` xrefs:
 - **Name Table**: Pre-4.23 uses `TNameEntryArray` (`GNames`); 4.23+ uses block-allocated `FNamePool` with packed `FNameEntryHeader` (verify ANSI/Wide flag and length bitfields).
 - **Reflection**: Pre-4.25 stores `UProperty` as `UObject` subclasses; 4.25+ splits them into `FField`/`FProperty` linked off `UStruct::ChildProperties`.
 - **UE5 Large World Coordinates (LWC)**: UE5.0+ migrates `FVector`, `FQuat`, `FRotator`, and `FMatrix` to `double` precision (`FVector` = 24 bytes; `FTransform` alignment shifts). Never assume `float` on UE5 without verification.
@@ -23,3 +23,8 @@ Determine the exact minor version via PE FileVersion, engine build strings, or `
 - **World Partition / Level Streaming**: `PersistentLevel->Actors` misses streamed sub-levels in open-world titles. Iterate `UWorld->Levels` (`TArray<ULevel*>`) and deduplicate safely.
 - **Transforms & Skeletons**: World position lives on `RootComponent` (`RelativeLocation` / `ComponentToWorld`). `USkeletalMeshComponent` bone arrays are often double-buffered (`ComponentSpaceTransforms` + read index) and frozen when culled by LOD/visibility—validate `bRecentlyRendered`/`LastRenderTime`, non-null data pointer, and bone count bounds before reading.
 - **Camera**: `PlayerController->PlayerCameraManager->CameraCachePrivate.POV` (`Location`, `Rotation`, `FOV`). Verify horizontal vs. vertical FOV and `AspectRatioAxisConstraint` behavior on non-16:9 viewports.
+
+## 5. Archive Unpacking, Network Replication & Local Server Notes
+- **Disk Archives (`.pak` / `.utoc` / `.ucas`)**: Prefer `FModel` or `repak` for read-only inspection of `UDataTable` / `UDataAsset` JSON exports and localization (`.locres`). When an archive index is AES-encrypted, inspect `FPakPlatformFile` / `FAES::DecryptData` / `FKeyChain` references in the client binary to verify whether encryption is standard AES-256 or customized (pair with `references/asset-unpacking.md` and `references/crypto-codecs.md`).
+- **UE Network Replication Stack**: Standard Unreal multiplayer runs over UDP bitstreams (`UNetDriver` -> `UNetConnection` -> `UChannel` / `UActorChannel`). Payloads are bit-packed via `FNetBitWriter` / `FNetBitReader`, replicated properties follow reflection-driven `FRepLayout`, and RPCs dispatch through `UObject::ProcessEvent` / `ReceivedRPC` with `FUNC_Net` flags.
+- **Replay & Local Listen-Server Leverage**: Check whether the game supports UE network demos (`.replay`) or local listen-server hosting (`open <MapName>?listen`) before reversing wire packets from scratch—local listen-server sessions provide clean, repeatable traffic baselines on `127.0.0.1` for protocol dissection or standalone server emulation.
