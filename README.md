@@ -46,7 +46,7 @@ When generating unpackers, protocol dissectors, local instrumentation, server em
 
 Repository: `https://github.com/Rockywei1/native-game-re`
 
-Each one-command installer clones (or fast-forward updates) the skill into `~/.agents/skills/native-game-re` and links it across **Claude Code**, **OpenAI Codex CLI**, **Google Gemini CLI**, **Google Antigravity / Antigravity CLI**, **Cursor CLI**, and **OpenCode CLI**.
+Each one-command installer clones (or fast-forward updates) the skill into `~/.agents/skills/native-game-re` and installs it across **Claude Code**, **OpenAI Codex CLI**, **Google Gemini CLI**, **Google Antigravity (IDE / App / CLI)**, **Cursor CLI**, and **OpenCode CLI** (symlinks on macOS/Linux; mirrored directories via `robocopy` on Windows).
 
 ### macOS & Linux
 
