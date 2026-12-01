@@ -1,39 +1,40 @@
 # Source 2 Playbook
 
-All structures and chains below are starting hypotheses to be confirmed on the exact target build. For 144Hz graphics overlay rules and W2S verification gates, also load `references/rendering-overlay.md` only when building rendering tooling.
+All structures and module layouts below are baseline hypotheses that must be confirmed on the exact target build. Pair with `references/rendering-overlay.md` only when building real-time rendering diagnostics.
 
-## 1. Module Responsibilities
-Map core modules before reversing:
-- `schemasystem.dll`: Runtime reflection database for class layouts and field offsets.
-- `client.dll`: Client entity instances, prediction, scene nodes, camera/view matrix, HUD.
-- `server.dll` *(present in local/offline/listen-server installs)*: Authoritative game rules, entity spawning, combat/ability simulation, and server-side state transitions.
-- `engine2.dll`: Main loop, sign-on state, map/server lifecycle, demo playback.
-- `networksystem.dll`: Network channels (`CNetChan`), packet framing, compression, SteamNetworkingSockets / UDP transport, and Protobuf message dispatch.
-- `particles.dll`, `animationsystem.dll`: Parallel particle simulation and skeletal/bone transforms (often dispatched via `tier0.dll` worker threads).
-- `inputsystem.dll`, `rendersystemdx11.dll`, `rendersystemvulkan.dll`: Input and graphics backends.
+## 1. Module Architecture
+Map responsibilities across loaded binaries before tracing pointers:
+- `schemasystem.dll` (`libschemasystem.so`): Runtime reflection registry for class layouts, inheritance chains, and field byte offsets.
+- `client.dll`: Client-side entity instances, prediction, scene-graph nodes, camera/view matrices, and UI panels.
+- `server.dll` *(present in local/offline/listen-server installs)*: Authoritative simulation rules, entity spawning, ability/state logic, and server-side event dispatch.
+- `engine2.dll`: Frame loop, sign-on lifecycle, map loading, and `.dem` demo recording/playback.
+- `networksystem.dll`: `CNetChan` framing, Snappy/LZSS compression, `SteamNetworkingSockets` / UDP transport, and Protobuf net-message routing.
+- `particles.dll`, `animationsystem.dll`: Parallel particle and skeletal evaluation scheduled across `tier0.dll` worker threads.
+- `inputsystem.dll`, `rendersystemdx11.dll`, `rendersystemvulkan.dll`: Input routing and graphics presentation backends.
 
-## 2. Dynamic Schema Resolution (No Hardcoded Field Offsets)
-- Obtain module interfaces via the exported `CreateInterface` factory (confirm interface version strings from binaries or the module interface linked list).
-- Query `CSchemaSystem` -> `FindTypeScopeForModule("client.dll")` (or `"server.dll"`) -> `FindDeclaredClass(...)` -> iterate declared fields **and recurse base class chains** to build a runtime offset table at startup. Fail loudly if any required field is unresolved.
+## 2. Dynamic Schema & `CUtlStringToken` Resolution
+- Query module interfaces via the exported `CreateInterface` factory (confirm interface version strings from string xrefs or the module's `InterfaceReg` linked list).
+- Traverse `CSchemaSystem` -> `FindTypeScopeForModule("client.dll")` (or `"server.dll"`) -> `FindDeclaredClass(...)` -> iterate declared fields **and recurse base-class metadata** at startup to populate a build-resilient offset table. Fail loudly if any required schema field is missing.
+- **`CUtlStringToken` (`MurmurHash2`)**: Source 2 schema annotations, modifier keys, and compiled KV3 (`.vdata_c`) blobs frequently store 32-bit `CUtlStringToken` hashes (`MurmurHash2` typically seeded with `0x31415926`—confirm exact seed in disassembly) rather than raw strings; build a reverse hash dictionary from `.vpk` string/resource tables when decoding hashed keys.
 
-## 3. Entity System, Scene Nodes & Containers
-- **Chunked Handle Table (`CGameEntitySystem`)**: Entities reside in chunked `CEntityIdentity` blocks. **Never hardcode `CEntityIdentity` struct stride** (it shifts across builds, e.g., `0x70` vs. `0x78`)—verify the exact stride and chunk shift from `GetEntityByIndex` disassembly on the target build.
-- **Handle Validation**: A `CHandle` packs entity index plus serial/generation bits—validate both index bounds and serial match against `CEntityIdentity` to reject stale or recycled handles.
-- **Dormancy Trap**: Check `m_bDormant` on `CGameSceneNode` (or entity state). Dormant entities stop receiving server updates; their cached origin, health, and state are stale until they re-enter PVS.
-- **Spatial & Skeleton Data**: World position lives on `C_BaseEntity` -> `CGameSceneNode` (`m_vecAbsOrigin`); skeletal bone transforms live under `CSkeletonInstance` / `CModelState`. Always verify both bone count bounds **and** non-null bone transform buffer pointers before reading (a non-zero count does not guarantee a mapped buffer during parallel updates).
-- **Engine Containers**: Verify `CUtlVector`, `CNetworkUtlVectorBase`, and `CUtlTSHash` layouts when iterating modifiers, abilities, or entity sub-lists.
+## 3. Entity Handle Table, Scene Graph & Containers
+- **Chunked Handle Table (`CGameEntitySystem`)**: Entities live in chunked `CEntityIdentity` blocks. **Never** hardcode `sizeof(CEntityIdentity)` (stride varies across builds and titles, e.g., `0x70` vs. `0x78`)—extract the exact chunk shift, mask, and identity stride directly from `GetEntityByIndex` disassembly on the pinned build.
+- **`CHandle` Serial Validation**: A 32-bit `CHandle` packs entry index bits plus serial/generation bits; verify both index bounds and serial equality against `CEntityIdentity` so recycled entity slots never alias destroyed objects.
+- **PVS Dormancy Invariant (`m_bDormant`)**: Check `m_bDormant` on `CGameSceneNode` / entity identity. Dormant entities outside the server's Potentially Visible Set stop receiving snapshot updates—their cached origin and state remain frozen at last-seen values until dormancy clears.
+- **Transforms & Parallel Bone Buffers**: World coordinates live on `C_BaseEntity` -> `CGameSceneNode` (`m_vecAbsOrigin`); skeletal transforms live under `CSkeletonInstance` / `CModelState`. Validate both bone count bounds **and** non-null bone matrix array pointers on every read (a positive bone count can transiently pair with an unmapped pointer during `tier0.dll` parallel animation jobs).
+- **Engine Containers**: Confirm exact layouts for `CUtlVector`, `CNetworkUtlVectorBase`, and `CUtlTSHash` before iterating child lists or modifier tables.
 
-## 4. Threading, FrameStage & Event Boundaries
-- **Exact Stage Filtering**: `FrameStageNotify` fires multiple times per game frame across distinct stages. Always gate logic to the single required stage enum rather than running per-frame scans on every entry.
-- **Parallel Worker Safety**: Never invoke native scene-node, entity, or particle visibility/state mutators from the render thread (`Present`) or during stages concurrent with `tier0.dll` parallel animation/particle worker jobs. Produce read-only snapshots on a safe main-thread boundary and consume them in `Present`.
-- **Event & Network Layers**: Prefer event-driven hooks (`IGameEventManager2`, combat log, or protobuf/net-message handlers) over high-frequency polling for discrete state changes (casts, deaths, spawns, map transitions).
+## 4. Threading, `FrameStageNotify` & Event Hooks
+- **Single-Stage Filtering**: `FrameStageNotify` executes multiple times per frame across distinct stage enums. Gate inspection logic to the single required stage enum rather than re-scanning on every callback entry.
+- **Worker-Thread Safety**: Never call native scene-node, entity, or particle mutators from `Present` or during stages concurrent with `tier0.dll` worker jobs. Build immutable POD snapshots on a synchronized main-thread stage and read them lock-free in `Present`.
+- **Discrete Events**: Prefer `IGameEventManager2`, combat/telemetry logs, or Protobuf net-message callbacks over high-frequency memory polling for discrete state transitions.
 
-## 5. Rendering & View Matrix Conventions
-- Confirm the 4x4 `ViewMatrix` in `client.dll` (right-handed `+Z` up in standard Source coordinates) by projecting the local entity's origin and validating viewport/DPI scaling.
-- Account for backend differences if supporting both DX11 and Vulkan (NDC Y-axis orientation and depth clip range differences between `rendersystemdx11.dll` and `rendersystemvulkan.dll`).
+## 5. View Matrix & Backend Conventions
+- Verify the 4x4 `ViewMatrix` in `client.dll` (right-handed `+Z` up in standard Source coordinates) against local camera rotation and DPI/viewport bounds.
+- Account for NDC Y-axis flip and depth clip-range differences when supporting both `rendersystemdx11.dll` (`[0, 1]`) and `rendersystemvulkan.dll`.
 
-## 6. Archives (`.vpk`), Replays (`.dem`), Protocols & Local Server Leverage
-- **Disk Archives & Text Data**: Source 2 stores maps, scripts, KeyValues (`npc_heroes.txt`, `items.txt`, ability definitions), localization, and compiled assets inside `.vpk` packages (`pak01_dir.vpk`). Use `ValveResourceFormat` (Source 2 Viewer / `Decompiler`) for read-only extraction rather than writing raw VPK parsers from scratch (pair with `references/asset-unpacking.md`).
-- **Replay Files (`.dem`) as Zero-Risk Protocol Ground Truth**: Before instrumenting live sockets, check if the target supports `.dem` replays (e.g., Dota 2, CS2). Source 2 `.dem` files contain the exact serialized Protobuf net-messages, string tables, send-table schemas (`CDemoSendTables`), and delta-compressed entity bitstreams (`CSVCMsg_PacketEntities`) in an offline file—ideal for building dissectors and analyzing match telemetry without touching live network traffic.
-- **Protobuf & NetChan Recovery**: Source 2 modules embed Protobuf descriptors and message names across `client.dll`, `server.dll`, and `networksystem.dll` (extractable with Protobuf descriptor dumpers). Wire packets combine Snappy/LZSS compression, varint-framed Protobuf messages, and LSB-first bitstreams for entity delta fields (pair with `references/game-protocols.md`).
-- **Local Server & Offline Builds**: Many Source 2 titles ship a complete local `server.dll` capable of hosting offline matches or custom lobbies (`sv_lan 1` / `map <name>`). When building offline/custom game modes or studying authoritative rules, inspect `server.dll` schema and official VScript/Lua hooks before attempting to reimplement a clean-room server from scratch.
+## 6. `.vpk` Archives, `.dem` Replays, Sub-Tick Timing & Local `server.dll`
+- **`.vpk` Resource Extraction**: Source 2 packs maps, scripts, KeyValues3 (`.vdata_c`, entity/item/ability tables), and localization inside `.vpk` archives (`pak01_dir.vpk`). Use `ValveResourceFormat` (Source 2 Viewer / CLI `Decompiler`) read-only rather than reinventing VPK/KV3 parsers (pair with `references/asset-unpacking.md`).
+- **Offline `.dem` Replays as Protocol Ground Truth**: Across Source 2 titles supporting match/session replays, parse `.dem` files (`manta`, `clarity`, `ValveResourceFormat`) first—replays store exact varint-framed Protobuf net-messages, string tables, `CDemoSendTables` field serializer trees, and `CSVCMsg_PacketEntities` LSB-first delta bitstreams offline without live socket capture.
+- **Sub-Tick Fractional Timestamps (`subtick`)**: Modern Source 2 user-command and combat Protobuf messages (`CSubtickMoveStep` / `CSGOInterpolationInfoPB`) attach normalized intra-tick floats (`when` in `[0.0, 1.0)`) to actions within a single server tick. Preserve sub-tick float ordering during `.dem` or packet analysis instead of collapsing intra-tick sequences to integer ticks.
+- **Local `server.dll` Inspection**: Many Source 2 distributions ship `server.dll` for offline/LAN hosting (`sv_lan 1` / `map <name>`). Inspect `server.dll` schemas and VScript/Lua bindings directly before synthesizing clean-room server rules from scratch.

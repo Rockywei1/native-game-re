@@ -1,41 +1,28 @@
 # Real-Time Diagnostic Overlay, Mod UI & 144Hz Performance Playbook
 
-Use this playbook when building or refactoring diagnostic HUDs, local mod UIs, replay/telemetry visualizers, or native rendering toolbars (D3D9/11/12, DXGI, Vulkan, OpenGL, ImGui), as well as World-to-Screen (W2S) math and per-frame engine callbacks. Preface unfamiliar graphics or synchronization terms (swapchain, NDC, double buffering, SDF) with 1–2 plain-language sentences on first use in a session.
+Use this playbook when building or optimizing diagnostic HUDs, local mod UIs, replay/telemetry visualizers, or native rendering toolbars (`D3D9`/`D3D11`/`D3D12`, `DXGI`, `Vulkan`, `OpenGL`, `ImGui`), World-to-Screen (`W2S`) projection math, and per-frame engine callbacks. Preface unfamiliar graphics or GPU synchronization terms (swapchain, fence, descriptor heap, sRGB RTV) with 1–2 plain sentences on first use in a session.
 
-## 1. Environment Gate, Graphics & Input Triage
-Before hooking any presentation path, confirm both the runtime environment and active backends:
-- **Runtime Protection Check (Active Online Titles)**: If Phase-0 triage identifies active kernel or runtime protection on an online title, do **not** attach live rendering hooks—fall back to official addon/UI APIs, offline replay visualization (e.g., `.dem`/`.replay` viewers), or standalone external window diagnostics.
-- **Active Graphics Backend**: Confirm `d3d9`, `d3d11`, `d3d12`, `dxgi`, `vulkan-1`, or `opengl32`, plus the exact swapchain owner process and fullscreen-exclusive vs. borderless-windowed behavior.
-- **UI Input Path**: Identify how the host window processes user input (`RawInput`, `DirectInput`, `XInput`, or `WndProc`) so diagnostic UI panels do not corrupt host focus or drop keys.
+## 1. Environment, Backend & SwapChain Triage
+Confirm presentation ownership and input routing before attaching any rendering callback:
+- **Attachment Feasibility**: When live swapchain instrumentation is impractical or restricted, use official engine UI/addon APIs, offline `.dem`/`.replay` visualizers, or standalone external diagnostic windows.
+- **Graphics Backend & SwapChain Owner**: Verify `d3d9.dll`, `d3d11.dll`, `d3d12.dll`, `dxgi.dll`, `vulkan-1.dll`, or `opengl32.dll`, swapchain buffer count, fullscreen-exclusive vs. borderless/flip-model presentation (`DXGI_SWAP_EFFECT_FLIP_DISCARD`), and pixel format.
+- **Host Input Routing**: Identify whether the host window reads `RawInput`, `DirectInput8`, `XInput`, or `WndProc` messages so interactive debug panels never drop or wedge host controls.
 
-## 2. Math, Rendering & Overlay UI Focus Contracts
-- **Coordinate System Declaration**: Always state the target engine's coordinate system explicitly (up axis, left/right handedness, row-major vs. column-major matrices, degrees vs. radians).
-- **World-to-Screen (W2S) Safety**: Reject points behind the camera (`w <= 0`); guard against NaNs, infinities, and out-of-range world coordinates; account for viewport bounds, DPI scaling, and dynamic window resize.
-- **GPU Resource Lifecycle**: Release and cleanly recreate render targets, buffers, and device objects on `ResizeBuffers`, window resize, or GPU device loss (`DXGI_ERROR_DEVICE_REMOVED` / `D3DERR_DEVICELOST`).
-- **Overlay Focus & Hotkey Arbitration**: Isolate diagnostic UI input cleanly from the host viewport. Route mouse and keyboard events to the overlay (e.g., ImGui `WantCaptureMouse` / `WantCaptureKeyboard`) only when an interactive debug panel is explicitly focused; release UI capture immediately on window focus loss, Alt-Tab, or panel toggle so host controls never stay stuck.
+## 2. D3D11 / D3D12 / DXGI Lifecycle, Synchronization & Gamma Gates
+- **D3D12 `ID3D12CommandQueue` Binding**: `IDXGISwapChain3::Present` does **not** expose its presentation `ID3D12CommandQueue*` via `GetDevice`. **Never** create a separate private `ID3D12CommandQueue` to submit overlay draw lists (concurrent queue submission races the SwapChain flip and causes severe flicker or `DXGI_ERROR_DEVICE_REMOVED`)—capture or resolve the host's own presentation `ID3D12CommandQueue*` associated with that SwapChain.
+- **Per-Backbuffer `CommandAllocator` + `ID3D12Fence` Gate**: Allocate `BufferCount` independent `ID3D12CommandAllocator`s and RTV descriptor slots. Before calling `allocator->Reset()` for `frameIndex = swapChain->GetCurrentBackBufferIndex()`, confirm `fence->GetCompletedValue() >= frameContext[frameIndex].fenceValue` (waiting on the fence event if still in flight).
+- **`ResizeBuffers` Full RTV Drain**: Before forwarding `IDXGISwapChain::ResizeBuffers`, wait for in-flight GPU work to finish and **release every cached backbuffer `ID3D11RenderTargetView*` / `ID3D12Resource*` reference** (`refcount -> 0`); even one lingering reference forces `ResizeBuffers` to fail with `DXGI_ERROR_INVALID_CALL`. Recreate views cleanly from the resized SwapChain afterward.
+- **sRGB vs. UNORM Backbuffer Gamma Trap**: When the backbuffer format is `*_SRGB` (e.g., `DXGI_FORMAT_R8G8B8A8_UNORM_SRGB`), create the ImGui RTV explicitly with the non-sRGB `DXGI_FORMAT_R8G8B8A8_UNORM` view format (unless running a linear-gamma shader pipeline) so UI colors are not washed out by double sRGB conversion.
+- **W2S & Focus Arbitration**: State coordinate conventions explicitly (up axis, handedness, row/column-major, deg/rad). Reject behind-camera points (`w <= 0`), NaNs, and infinities; handle DPI scaling and dynamic resize. Capture mouse/keyboard (`WantCaptureMouse`/`WantCaptureKeyboard`) only while an interactive panel is focused, and release capture immediately on `WM_KILLFOCUS`, Alt-Tab, or panel close.
 
-## 3. Real-Time Performance & 144Hz Hot-Path Budget (Strict)
-Treat per-frame callbacks (`Present`, `FrameStageNotify`, main loop, entity/scene iteration) as hard real-time hot paths targeting **144Hz** (`6.9 ms` total frame budget; diagnostic overlay total CPU budget **`<= 1.5 ms`** at worst-case peak).
+## 3. Hard Real-Time 144Hz Hot-Path Budget (`<= 1.5 ms` CPU)
+Treat `Present`, `FrameStageNotify`, and scene iteration loops as hard real-time paths (`6.9 ms` total frame budget at 144Hz; overlay CPU budget **`<= 1.5 ms`** worst-case peak). Inside per-frame loops, **strictly ban**:
+- **Heap Churn**: Per-frame `std::string` allocation/concatenation, `std::ostringstream`, reallocating `std::vector`, or rebuilding containers. Use `std::string_view`, fixed stack buffers (`char[64]` + `std::to_chars`/`snprintf`), and pre-reserved scratch arenas.
+- **Per-Item Locks & Tree Lookups**: `std::mutex`/`std::recursive_mutex` or `std::map<std::string, ...>` lookups per entity or widget. Publish config flags via `std::atomic` or per-frame POD snapshots; format numbers directly without localization table lookups.
+- **Expensive CPU Procedural Geometry**: Per-vertex `std::erfc`, iterative `std::sqrt` searches, sub-pixel circle tessellation (`> 32` segments on tiny icons), or `8–10x` multi-pass text outlines. Use pre-baked 9-slice/SDF atlas quads, analytic clipping (`<= 8–24` vertices), and `1–2` pass shadows.
+- **Unfiltered Stage Re-Entry**: Gate hooks to the single required stage enum; cap fallback scans with hard per-frame time/item budgets; disable hidden UI panels completely during active 3D rendering.
 
-- **Hot-Path Hard Bans** — inside per-frame render or tick loops, never introduce:
-  - **Heap churn**: `std::string` construction/concatenation, `std::ostringstream`, reallocating `std::vector`, or per-frame container rebuilds. Use `std::string_view`, stack buffers (`char[64]` + `std::to_chars`/`snprintf`), and reused pre-allocated buffers.
-  - **Per-item locks & tree lookups**: `std::mutex`/`std::recursive_mutex` or `std::map<std::string, ...>` config/localization lookups per widget or scene element. Snapshot flags to `std::atomic` or per-frame POD structs once per frame; bypass localization for pure numbers and static keys.
-  - **Heavy CPU procedural geometry**: Per-vertex `std::erfc`, iterative binary-search `std::sqrt`, sub-pixel over-tessellation (e.g., 96–160 segments on 24px icons), or 8–10x multi-pass text halos. Prefer pre-baked 9-slice/SDF textures with vertex tinting, analytic polygon clipping (`<= 8–24` vertices), and 1–2 pass text/shadows.
-  - **Unfiltered callback re-entry & unbounded scans**: Filter callbacks to the exact required stage/event (never run per-frame work across every `FrameStageNotify` phase); enforce hard per-frame budgets on fallback scans; gate inactive menu or idle telemetry panels completely off during heavy 3D scene rendering.
-
-## 4. Thread & Engine-Mutation Contracts
-- **Double-Buffered Immutable Snapshots**: Separate simulation/game-thread writes from render-thread reads via double-buffered immutable POD snapshots (`Present` is strictly read-only).
-- **No Cross-Thread Engine Mutation**: Never call native engine setters, particle/scene mutators, or non-thread-safe engine functions from the render thread or during stages concurrent with engine worker-thread jobs.
-- **Tiered Update Cadence**: Split work by frequency—60/144Hz visuals vs. 10–30Hz slow state polling vs. event-driven triggers.
-
-## 5. Equivalence vs. Approximation & Observability
-- **Equivalence vs. Approximation Rule**: Distinguish bit-exact/pixel-exact refactors from performance-driven architectural replacements. When performance is the primary goal, do not cling to exact vertex/mesh equivalence at the expense of order-of-magnitude gains; state the visual/numeric tolerance explicitly and confirm if unclear.
-- **Lightweight Telemetry**: Expose low-overhead metrics (mean/peak microseconds, per-stage call rate/s, cache/atlas reset counters) using consistent sampling windows so FPS and mean frame time agree. Throttle and aggregate hot-path logs so logging never saturates queues.
-
-## 6. View / Projection Matrix Verification Gate
-Never label a View/Projection matrix or W2S transform "verified" until it passes all five falsification checks on the pinned build ID:
-1. Produces a consistent screen projection basis under both yaw and pitch camera rotation.
-2. Cleanly rejects behind-camera world points (`w <= 0`).
-3. Survives window resize and aspect-ratio changes without drift.
-4. Confirmed not to be a shadow-map, reflection, or minimap camera pass.
-5. Recorded alongside the exact target module timestamp/build ID so patch drift is detected immediately.
+## 4. Threading, Equivalence & Matrix Verification Gate
+- **Double-Buffered Immutable POD Snapshots**: Write state on the simulation/`GameThread` and read lock-free in `Present` (`Present` is strictly read-only—never invoke non-thread-safe engine setters or scene mutators from the render thread). Tier update rates (`144Hz` transforms vs. `10–30Hz` metadata vs. event callbacks).
+- **Equivalence vs. Approximation & Telemetry**: Separate pixel-exact refactors from performance-driven replacements (stating visual/numeric tolerances explicitly). Expose low-overhead frame metrics (mean/peak microseconds, call rate/s, descriptor/atlas resets) over consistent windows.
+- **View / Projection Matrix Gate**: Mark a matrix or W2S transform "verified" only when on the pinned build ID it (1) projects consistently across yaw and pitch, (2) rejects `w <= 0` behind-camera points, (3) survives window resize and aspect-ratio changes, (4) is confirmed not to be a shadow, reflection, or minimap camera pass, and (5) records exact module timestamp/BuildID.

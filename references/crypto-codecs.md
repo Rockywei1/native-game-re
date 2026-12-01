@@ -1,44 +1,44 @@
-# Cipher, Signing & Codec Interoperability Recovery Playbook
+# Cipher, Checksum & Custom Codec Interoperability Playbook
 
-Use this playbook when network traffic, offline replays, saved files, or local game archives are encrypted, obfuscated, signed, or encoded with custom binary codecs across both active online games and legacy/EOL titles. Operate strictly within technical interoperability, format analysis, and local diagnostic boundaries. Preface unfamiliar cryptographic terms (S-box, IV/nonce, key schedule, stream state) with 1–2 plain-language sentences on first use in a session.
+Use this playbook when network frames, offline replays, local save containers, or disk archives use encryption, integrity hashes, or proprietary binary compression across standalone, client-server, and legacy/EOL builds. Preface unfamiliar cryptographic or coding terms (S-box, IV/nonce, key schedule, ring-buffer back-reference) with 1–2 plain sentences on first use in a session.
 
-## 1. Constant & Primitive Fingerprinting (Standard First)
-Before reverse engineering math line-by-line, scan the binary (via IDA FindCrypt / Ghidra scripts / signature search) for standard algorithmic constants and hardware crypto instructions:
+## 1. Constant & Instruction Fingerprinting (Standard Primitives First)
+Before reversing arithmetic line-by-line, scan the binary (IDA FindCrypt, Ghidra scripts, or byte signatures) for standard constants and hardware crypto opcodes:
 - **Block & Stream Ciphers**:
-  - **AES**: Forward S-box `63 7C 77 7B F2 6B 6F C5`, inverse S-box `52 09 6A D5`, x86 hardware instructions (`AESENC`/`AESDEC` via `AES-NI`), or ARM64/ARMv8 Crypto Extension instructions (`AESE`, `AESD`, `AESMC`, `AESIMC`).
-  - **ChaCha20 / Salsa20**: ASCII constant `"expand 32-byte k"` (`65 78 70 61 6E 64 20 33 32 2D 62 79 74 65 20 6B`).
-  - **TEA / XTEA / XXTEA**: Delta constant `0x9E3779B9` (or `0x61C88647` / `0xC6EF3720`).
-  - **RC4**: Loop initializing a 256-byte array `S[i] = i`, followed by a KSA swap loop `j = (j + S[i] + key[i % len]) & 0xFF` and PRGA XOR loop.
-  - **Blowfish**: Initial P-array / S-boxes derived from hex digits of Pi (`0x243F6A88`, `0x85A308D3`).
-- **Hashes & Checksums**:
-  - **MD5**: `0x67452301`, `0xEFCDAB89`, `0x98BADCFE`, `0x10325476`.
-  - **SHA-256**: Initial `H0..H7` (`0x6A09E667`, `0xBB67AE85`, ...), `K[0] = 0x428A2F98`, or ARM64 `SHA256H`/`SHA256H2`/`SHA256SU0`/`SHA256SU1` instructions.
-  - **CRC32 / Adler32 / Murmur / FNV-1a**: Polynomial `0xEDB88320` (IEEE) / `0x82F63B78` (Castagnoli); FNV offset basis `0x811C9DC5` + prime `0x01000193`.
+  - **AES**: Forward S-box `63 7C 77 7B F2 6B 6F C5`, inverse S-box `52 09 6A D5`, x86 `AES-NI` (`AESENC`, `AESENCLAST`, `AESDEC`), or ARM64 Crypto Extensions (`AESE`, `AESD`, `AESMC`, `AESIMC`).
+  - **ChaCha20 / Salsa20**: 16-byte sigma string `"expand 32-byte k"` (`65 78 70 61 6E 64 20 33 32 2D 62 79 74 65 20 6B`).
+  - **TEA / XTEA / XXTEA**: Golden-ratio delta `0x9E3779B9` (or negated `0x61C88647`, 32-round sum `0xC6EF3720`).
+  - **RC4**: 256-byte identity fill `S[i] = i`, KSA swap `j = (j + S[i] + key[i % len]) & 0xFF`, and PRGA stream XOR.
+  - **Blowfish**: Initial P-array / S-boxes seeded from hex digits of Pi (`0x243F6A88`, `0x85A308D3`).
+- **Hashes & Integrity Checksums**:
+  - **MD5**: Initial state `0x67452301`, `0xEFCDAB89`, `0x98BADCFE`, `0x10325476`.
+  - **SHA-256**: Initial `H0..H7` (`0x6A09E667`, `0xBB67AE85`, ...), `K[0] = 0x428A2F98`, or ARM64 `SHA256H`/`SHA256H2`/`SHA256SU0`/`SHA256SU1`.
+  - **CRC32 / Murmur / FNV-1a**: CRC polynomials `0xEDB88320` (IEEE reflected) and `0x82F63B78` (Castagnoli); 32-bit FNV-1a offset basis `0x811C9DC5` with prime `0x01000193`.
 
-## 2. Auditing for Custom Modifications (Never Assume Standard)
-Game engines frequently customize standard primitives for payload compactness, performance, or proprietary framing. Even when a known constant appears, audit every one of these five points in disassembly before implementing:
-1. **Modified Tables or Constants**: Altered AES S-boxes, swapped TEA delta constants, non-standard CRC initial seed or final XOR mask.
-2. **Round Count & Operation Order**: Fewer/more rounds (e.g., 8-round TEA or 12-round ChaCha), swapped shift/XOR order, or extra pre/post XOR whitening passes.
-3. **Endianness & Block Mode**: Little-endian vs. big-endian word packing; ECB vs. CBC vs. CTR vs. CFB vs. GCM; custom padding instead of PKCS#7.
-4. **Key Derivation & Session State**: Distinguish static embedded keys from handshake-derived session keys (Diffie-Hellman, ECDH, RSA-wrapped AES key, or password/salt KDF).
-5. **Stream-Cipher Synchronization**: Stateful ciphers (RC4, persistent CTR/CBC chains) mutate internal state on every byte encrypted/decrypted. Document whether send (`C->S`) and receive (`S->C`) use **separate cipher instances** and whether each packet resets or advances the keystream—dropping or re-ordering one frame will corrupt all subsequent frames if stateful.
+## 2. Five-Point Audit for Engine Customizations (Never Assume Stock)
+Game runtimes routinely tweak textbook primitives for speed or custom framing. Even after matching a known constant, verify all five dimensions in raw disassembly (cross-checking SIMD instructions that decompilers often mangle):
+1. **Permuted Tables or Seeds**: Custom S-boxes, altered TEA deltas, or non-standard CRC initial seed / final XOR-out masks.
+2. **Round Counts & Whitening**: Reduced rounds (e.g., 8-round TEA, 8/12-round ChaCha), swapped shift/XOR order, or extra pre/post XOR key-whitening passes.
+3. **Word Endianness & Block Mode**: Little-endian vs. big-endian 32-bit lane packing; `ECB` vs. `CBC` vs. `CTR` vs. `CFB` vs. `GCM`; zero-padding or custom length-padding in place of PKCS#7.
+4. **Key Schedule & Session Derivation**: Separate static embedded keys from handshake-derived session keys (ephemeral Diffie-Hellman / X25519 / ECDH, RSA key transport, or KDF over handshake nonces).
+5. **Stateful Keystream Continuity**: Stateful ciphers (`RC4`, chained `CBC`/`CTR`, rolling XOR states) mutate state on every processed byte. Confirm whether `C->S` and `S->C` maintain **independent cipher state instances** and whether state resets per frame or persists across the entire connection—missing one packet desynchronizes all later stateful frames.
 
-## 3. Custom Codecs & Lightweight Game Compression
-Not all unreadable payloads are encrypted; check for custom non-cryptographic transforms:
-- **Varints & Bit Packing**: LEB128 unsigned varints, ZigZag signed encoding (`(n << 1) ^ (n >> 31)`), and bit-packed delta streams.
-- **Custom LZ / RLE Variants**: Look for tight sliding-window loops reading flag bytes/bits that switch between literal byte copies and `(distance, length)` back-references into an output ring buffer.
-- **Payload Wrapping Order**: Explicitly record exact pipeline order on both directions (e.g., `Serialize -> Compress -> Compute Checksum -> Encrypt -> Prepend Plaintext Length Header`). Reversing Compress vs. Encrypt produces total failure.
+## 3. Custom Non-Cryptographic Codecs & Wrapping Order
+High-entropy or unreadable bytes are often custom compression rather than encryption:
+- **Varints & ZigZag Bit-Packing**: Unsigned LEB128 varints, signed ZigZag mapping (`(n << 1) ^ (n >> 31)`), and quantized float bitfields.
+- **Custom LZ / RLE Loops**: Tight loops reading control flag bits/bytes that branch between literal byte copies and `(lookback_distance, copy_length)` ring-buffer copies.
+- **Pipeline Ordering**: Document the exact stage sequence per direction (e.g., `Serialize -> Compress -> Compute Checksum -> Encrypt -> Prepend Plaintext Length`). Swapping `Compress` and `Encrypt` invalidates every downstream check.
 
-## 4. Implementation Strategy: Pure-Code vs. Local Emulation Harness
-Explicitly evaluate and state which path gives the best reliability-to-maintenance ratio:
+## 4. Clean-Room Pure-Code vs. Local Binary Emulation
+Select and justify the implementation path with the best accuracy-to-maintenance balance:
 
-| Strategy | When to Choose | Tradeoffs |
+| Strategy | Best Fit | Tradeoffs |
 | :--- | :--- | :--- |
-| **Clean-Room Pure-Code ("Pure-Calc")** | Standard or lightly modified cipher/codec; clear disassembly; needed for standalone cross-platform servers or high-throughput tools | Zero external binary dependency, fastest execution, portable to Python/Rust/C#; higher upfront reverse-engineering effort if heavily obfuscated |
-| **Local Emulation / RPC Harness** (Unicorn, Unidbg, Frida RPC) | Heavily virtualized/obfuscated routine (OLLVM/VM) or rapid prototyping where validating protocol flow matters before full deobfuscation | Fast time-to-working prototype without decompiling thousands of flattened blocks; slower throughput and tied to the original binary build |
+| **Clean-Room Pure-Code** | Standard or lightly modified cipher/LZ/checksum with readable disassembly; standalone cross-platform tools or `127.0.0.1` servers | Zero target-binary dependency, fast execution in Python/Rust/C#/C++17, portable across OSes; higher upfront RE time if heavily obfuscated |
+| **Local Emulation Harness** (`Unicorn`, `Unidbg`, `Frida` RPC) | Heavily flattened/virtualized codec functions or rapid protocol verification before full deobfuscation | Rapid validation of end-to-end framing without manually lifting thousands of obfuscated blocks; lower throughput and pinned to a specific binary build |
 
 ## 5. Verification Gate
-Never label a recovered cipher, hash, signature, or codec "verified" until it passes all three falsification checks:
-1. **Bit-Exact Round-Trip (`memcmp == 0`)**: Running the clean-room encoder/encryptor on a real captured plaintext + known key/nonce reproduces the exact captured wire/file bytes bit-for-bit, and decoding reproduces the exact plaintext.
-2. **Multi-Sample Generalization**: Verified across >= 2 distinct packets, nonces, or sessions (confirming no hardcoded single-session artifact leaked into the implementation).
-3. **Build-Pinned Parameter Record**: Recovered keys, custom S-boxes, cipher modes, and wrapping pipeline order are stamped with the exact target build ID / patch version so active online game updates immediately flag stale parameters for re-verification.
+Mark a recovered cipher, checksum, or codec "verified" only when all three checks pass:
+1. **Bit-Exact Round-Trip (`memcmp == 0`)**: Clean-room encoding/encrypting a captured plaintext with the known key/nonce reproduces the exact wire or container bytes bit-for-bit, and decoding reproduces the exact plaintext.
+2. **Multi-Sample Generalization**: Passes across `>= 2` distinct packets, nonces, or container entries so single-frame constants cannot mask state-advancement bugs.
+3. **Build-Pinned Parameter Record**: Keys (excluding live user credentials, which must be redacted), custom tables, modes, and pipeline stage order are recorded alongside the exact target build ID.

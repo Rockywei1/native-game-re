@@ -1,56 +1,35 @@
-# Clean-Room Server Emulation Playbook (Offline, Local & EOL Game Revival)
+# Clean-Room Server Emulation Playbook (Localhost, Offline & EOL Revival)
 
-Use this playbook when rebuilding a standalone local/offline server (`127.0.0.1`)—either for a local/frozen build of an active online game or for reviving a shut-down end-of-life (EOL) title. All server reconstruction follows clean-room protocol interoperability: wire formats are derived from local captures or the user's client binary, while server-only gameplay logic is authored independently and explicitly marked `SYNTHESIZED`.
+Use this playbook when constructing a standalone localhost/offline server (`127.0.0.1`) for local development/testing builds or reviving shut-down end-of-life (EOL) titles. All server engineering follows clean-room protocol interoperability: wire formats come from archived captures, offline replays, or the local client binary's packet handlers, while server-only gameplay rules are written independently and tagged `SYNTHESIZED`.
 
-## 1. Phase-0 Feasibility & Dual-Track Protocol Acquisition
-Before writing server code, inspect the client to classify its network topology and available evidence:
-- **Multi-Server Split**: Most MMORPGs and online games split traffic into at least two services: an **Auth / Login Server** (account check, patch version, realm/lobby list) and one or more **World / Zone / Match Servers** (actual gameplay). Verify whether the client switches IP/port after login or on zone transitions.
+## 1. Phase-0 Topology & Dual-Track Protocol Acquisition
+Classify the client's service topology and available protocol evidence before writing server code:
+- **Multi-Service Split**: Client-server titles typically separate **Auth / Directory Services** (version handshake, login session, realm/shard list) from **World / Zone / Instance Services** (entity state, movement, gameplay ticks). Confirm every IP/port handoff across login and map transitions.
 - **Dual-Track Protocol Acquisition**:
-  - *Track A — Active Server or Local Listen-Server Available*: Record complete, build-pinned baseline captures (login, lobby, zone enter, single controlled actions, and >= 3 heartbeat cycles) while a real server or local listen-server is reachable; archive `.pcapng`/plaintext logs alongside the exact client build ID.
-  - *Track B — Client Binary Only (EOL / Shut-Down Server)*: Proceed directly to Section 3 static `S->C` recovery from the client's receive handlers, supplemented by unpacked client archives (`references/asset-unpacking.md`) and any historical community captures.
+  - *Track A — Archived Baseline Captures or Local Listen-Server*: Use build-matched `.pcapng` traces, `.dem`/`.replay` recordings, or local listen-server (`127.0.0.1`) sessions covering handshake, lobby, map entry, atomic actions, and `>= 3` keepalive cycles (scrubbing any real user tokens/credentials to `[REDACTED]`).
+  - *Track B — Client Binary Static Recovery (EOL / Shut-Down Servers)*: Derive `S->C` wire schemas directly from the client's receive dispatcher (Section 3) paired with read-only unpacked client data tables (`references/asset-unpacking.md`).
 
-## 2. Reversible Local Endpoint Redirection (Non-Destructive First)
-Point the client—including any secondary zone/world handoff endpoints—to `127.0.0.1` using the least invasive reversible method available:
-1. **Configuration / CLI Arguments**: Inspect `.ini`, `.cfg`, `.json`, `.xml`, registry keys, or launcher command-line flags (`-host`, `-server`, `-ip`) first.
-2. **Local Hosts & Loopback Binding**: If the client connects to a domain name (e.g., `login.game.example`), map it to `127.0.0.1` via the local `hosts` file and listen on the exact expected port.
-3. **Minimal Reversible Loader Proxy DLL**: If the IP, port, TLS trust anchor, or server public key is hardcoded inside the binary, prefer a small proxy DLL (e.g., `version.dll` / `dinput8.dll`) that redirects `connect`/`getaddrinfo` to `127.0.0.1` and swaps the test public key in memory at startup—keep the original executable untouched on disk.
+## 2. Reversible `127.0.0.1` Testbed Routing (Non-Destructive)
+Direct client auth and world/zone endpoints to `127.0.0.1` without modifying original installation binaries on disk:
+1. **Engine Configs & Launch Flags**: Check `.ini`, `.cfg`, `.json`, `.xml`, environment variables, registry keys, and CLI flags (`-host`, `-server`, `-ip`, `-port`, `-dev`) first.
+2. **Loopback & Local Name Resolution**: When the client resolves domain names, map test hostnames to `127.0.0.1` in an isolated test environment / loopback interface and bind listeners on the exact expected ports.
+3. **User-Controlled Testbed Trust Configuration**: When handshake endpoints use TLS or custom session keys in an isolated local testbed, configure testbed CA trust / developer launch parameters or pair with local testbed codec configuration (`references/crypto-codecs.md`) while keeping original disk executables untouched.
 
-## 3. Static `S->C` Packet Recovery (When No Official Server or Capture Exists)
-When no live server or historical capture is available, treat the **client binary as the authoritative specification** for what the local server must send:
-1. Locate the client's network receive path (`recv`/`WSARecv`/socket wrapper) and trace it forward into the central packet dispatcher (`switch(opcode)`, jump table, or handler map).
-2. Reverse the **client's receive handlers** (`OnLoginResult`, `OnRealmList`, `OnEnterWorld`, `OnSpawnEntity`) rather than guessing from memory. Every `ReadInt`/`ReadString`/`ReadBits` in the client defines the exact field the local server must serialize in `S->C` responses.
-3. **Hunt for Silent-Drop Guards**: Clients rarely show helpful error dialogs when a malformed server packet arrives; they usually fail a validation check (`if (pkt.len < 0x18 || pkt.version != 0x0706) return false;`) and freeze or close the socket silently. Document every length, version, checksum, and state precondition inside each client handler.
+## 3. Static `S->C` Packet Recovery from Client Handlers
+When no server or packet capture exists, the **client binary is the ground-truth specification** for every `S->C` message:
+1. Trace socket receive calls (`recv`/`WSARecv`/`recvfrom` or reliable-UDP dequeue) forward into the central packet dispatcher (`switch(opcode)`, handler array, or registration table; normalize `RVA = StaticVA - DefaultImageBase` and check `/LTCG` internal register conventions).
+2. Read each handler (`OnAuthResult`, `OnRealmList`, `OnEnterWorld`, `OnSpawnEntity`) in execution order: every client `ReadUInt32`/`ReadString`/`ReadBits` defines the exact field the `127.0.0.1` server must write.
+3. **Audit Silent-Drop Preconditions**: Clients rarely display descriptive popup errors on malformed `S->C` frames—they fail an early guard (`if (len < 0x18 || proto_ver != expected || state != WAITING_WORLD) Disconnect();`) and hang on loading screens. Record every length, version, state-machine, and checksum guard inside each handler.
 
-## 4. Mandatory Four-Stage Milestone Ladder (Never Skip Ahead)
-Build and verify the server emulator strictly in order. Never write combat, quests, or AI before `M2` is rock-solid:
+## 4. Mandatory Four-Stage Milestone Ladder (`M0` -> `M3`)
+Verify each stage completely before writing code for the next stage:
+- **M0 — Connectivity, Framing & Handshake**: Bind `127.0.0.1` listener(s), log the raw hex of the initial `C->S` frame, and satisfy outer length framing, version negotiation, compression, and session handshake until the socket stays open cleanly.
+- **M1 — Auth, Directory & Character Lobby**: Persist local test accounts/characters in SQLite or JSON; return world/zone endpoint descriptors pointing to `127.0.0.1:<world_port>` (verifying network vs. host byte order on IPv4 and `uint16` port fields); pass character selection into the map loading screen with zero client error dialogs.
+- **M2 — Empty World Spawn, Movement & Keepalive**: Send the minimal `S->C` sequence required to finish map load and spawn the local player entity at valid coordinates; acknowledge movement updates and answer ping/heartbeat frames with monotonic server timestamps. **Exit Gate**: Player moves freely in the empty map and survives `>= 3` keepalive cycles with `0` disconnects or crashes.
+- **M3 — Data-Driven World & `SYNTHESIZED` Gameplay**: Seed static IDs (maps, items, abilities, models, localization) from unpacked client archives (`references/asset-unpacking.md`) marked as **measured client data**; implement server-only systems (spawns, loot tables, damage formulas, cooldowns, AI, quests) in external JSON/TOML/SQLite configs explicitly marked `SYNTHESIZED`.
 
-- **M0 — Connectivity, Framing & Handshake**:
-  - Bind local listener(s) on `127.0.0.1` and log raw hex of the very first `C->S` frame.
-  - Match framing header, version check, compression, and handshake/session-key exchange until the socket stays open cleanly.
-- **M1 — Authentication, Realm List & Character/Hero Lobby**:
-  - Back accounts and characters with a simple local SQLite database or JSON store.
-  - Return realm/world/match server descriptors pointing back to `127.0.0.1:<world_port>` (watch out for byte-order traps on IPv4 addresses and ports).
-  - Verify login, character/hero listing, creation/selection, and entering the loading screen with zero client error popups.
-- **M2 — Empty World Entry, Movement & Keepalive**:
-  - Send the minimal packet sequence required to finish the loading screen, load one target map/zone, and spawn the player's own entity at a valid coordinate.
-  - Echo or acknowledge player movement packets and respond to heartbeat/ping frames with a monotonic server tick/timestamp.
-  - **Exit Gate**: Player can move around the empty map and survive >= 3 full heartbeat cycles with `0` disconnects or client crashes.
-- **M3 — Data-Driven World & `SYNTHESIZED` Gameplay**:
-  - Seed static IDs (map IDs, item IDs, skill IDs, NPC/hero display models, localization strings) from unpacked client archives (`references/asset-unpacking.md`)—mark these as **measured client data**.
-  - Author missing server-only systems (monster spawns, loot tables, damage formulas, cooldown rules, NPC AI, quest triggers) in external editable JSON/TOML/SQLite configs—explicitly tag all such files and logic as `SYNTHESIZED` so they are never confused with recovered official server truth.
+## 5. Modular Architecture, Wire Telemetry & Verification Gate
+Use a clean async stack (`Python asyncio`, `C# .NET`, `Go`, `Rust`, or `C++17` with `/std:c++17` + `Asio`) split into four decoupled layers: `transport/` (framing, compression, cipher codec), `protocol/` (build-pinned opcode enums + typed `C->S`/`S->C` serializers with round-trip unit tests), `handlers/` (`UNAUTH -> LOBBY -> LOADING -> IN_WORLD` state machine), and `world/` (fixed-rate tick loop + `SYNTHESIZED` data loaders).
 
-## 5. Server Architecture & Wire-Level Diagnostics
-Choose a clean async stack matching project needs (`Python asyncio`, `C# .NET`, `Go`, `Rust`, or `C++17` with Standalone/Boost.Asio when extending C++ open-source cores or reusing native codecs—pin build configs to `/std:c++17` or `CMAKE_CXX_STANDARD 17` and avoid C++20 coroutines/modules unless required by an upstream repo) and enforce strict layer separation:
-- `transport/`: TCP/UDP listener, framing reassembly, compression, and cipher codec.
-- `protocol/`: Centralized build-pinned opcode enum and strictly typed `C->S` / `S->C` packet codecs (shared with unit tests).
-- `handlers/`: Session state machine (`UNAUTH -> LOBBY -> LOADING -> IN_WORLD`) enforcing valid transitions.
-- `world/`: Fixed-rate simulation tick loop + externalized `SYNTHESIZED` data loaders.
-
-**Mandatory Wire Telemetry**: Every emulator run must emit a structured packet log (`timestamp | session_id | dir | opcode_hex | opcode_name | len | parse_status | trailing_bytes`). Whenever an unhandled or unknown opcode arrives, dump its full hex payload and print a clear `UNHANDLED OPCODE 0xXXXX` line. When the client freezes or disconnects, correlate the **last exchanged packet in this log** directly with the client's disassembly handler—never guess blindly.
-
-## 6. Verification Gate & Milestone Reporting
-When reporting emulator progress, always state:
-1. Exact client build ID / executable timestamp tested.
-2. Highest verified milestone (`M0`, `M1`, `M2`, or `M3`) supported by real local run logs.
-3. Heartbeat/keepalive stability result (`>= 3` cycles with `0` fatal client errors).
-4. Explicit boundary table separating **measured wire protocol rules** from **`SYNTHESIZED` gameplay configs**.
+- **Mandatory Wire Telemetry**: Emit structured frame logs (`timestamp | session | dir | opcode_hex | name | len | parse_status | trailing_bytes`) with credentials redacted, printing `UNHANDLED OPCODE 0xXXXX` + full hex on unknown frames so any client stall maps immediately to the last exchanged packet.
+- **Verification Gate**: Always report (1) exact client build ID / timestamp tested, (2) highest verified milestone (`M0`–`M3`) backed by local run logs, (3) keepalive stability (`>= 3` cycles with `0` fatal client errors), and (4) a clear table separating **measured wire schemas** from **`SYNTHESIZED` gameplay rules**.

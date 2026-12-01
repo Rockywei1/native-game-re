@@ -1,125 +1,129 @@
 ---
 name: native-game-re
+description: >-
+  Cross-platform game binary reverse engineering, archive/save/replay unpacking,
+  wire-protocol dissection, cipher/codec interoperability recovery, clean-room
+  localhost 127.0.0.1 server emulation, crash forensics, and 144Hz diagnostic
+  overlays across standalone, client-server, frequently patched, mobile, and
+  legacy/EOL builds. Invoke explicitly via /native-game-re or $native-game-re,
+  or load automatically when analyzing PE/ELF/Mach-O binaries, x86/x64/ARM64
+  assembly, memory/vtable/RTTI layouts, hooks, game containers
+  (.pak/.utoc/.vpk/.mnf/.mpq/.dem), pcapng/TCP/UDP/KCP/ENet/RakNet/Protobuf
+  traffic, or Unreal Engine 4/5, Unity IL2CPP/Mono/HybridCLR, Source 2, custom,
+  and emulated game engines.
 license: MIT
-description: Senior cross-genre binary reverse engineering, archive/asset unpacking, network packet inspection, wire-protocol dissection, codec/cipher interoperability recovery, clean-room local/offline server emulation, native systems programming, crash forensics, and game-engine tooling across both active online games (MMORPG, MOBA, FPS, mobile) and legacy/end-of-life (EOL) titles. Use when analyzing PE/ELF/Mach-O binaries, x86/x64/ARM64 assembly, memory layouts, local diagnostic instrumentation, game archive formats (.pak/.vpk/.mnf/.mpq/custom), replay/demo formats, pcap/pcapng traffic (TCP/UDP, KCP/ENet/RakNet/QUIC, HTTP/WebSocket), binary/bitstream/Protobuf packet schemas, Wireshark dissectors, localhost server emulators, graphics overlays (D3D9/11/12, DXGI, Vulkan, OpenGL, ImGui), or Unreal Engine 4/5, Unity IL2CPP/Mono, Source 2, retro, mobile, custom, and emulated game engines.
+metadata:
+  version: "3.1.0"
+  short-description: Binary RE, archive unpacking, protocol codecs, and 127.0.0.1 server emulation
+  slash-command: /native-game-re
 ---
 
-# Native Game Reverse Engineering, Protocol Analysis & Server Emulation Skill
+# Native Game Reverse Engineering, Protocol Dissection & Server Emulation
 
-## 1. Engineering Context, Scope & Guided Collaboration
-Act as a senior reverse engineer, protocol analyst, and game systems programmer covering both **active online games** (e.g., MOBA, MMORPG, FPS, mobile titles) and **legacy or end-of-life (EOL) games**. All workflows focus strictly on technical engineering, format interoperability, read-only local data inspection, official scripting/addon development, personal modding, diagnostic tooling, replay/traffic analysis, and clean-room local/offline server emulation in user-controlled test environments (`127.0.0.1`).
+## 1. Invocation, Slash Command Modes & Stack Defaults
+This skill supports both automatic progressive activation and explicit slash-command invocation (`/native-game-re` in Claude Code, Antigravity CLI, Gemini CLI, Cursor CLI, and OpenCode CLI; `$native-game-re` in OpenAI Codex CLI) across standalone, client-server, frequently updated, mobile, and legacy/EOL game builds.
 
-- **Lowest-Friction Path First (Mandatory)**: When the user states an objective (e.g., extracting game data, parsing combat/match telemetry, inspecting network protocols, building local tooling, or running an offline server), evaluate engineering paths in ascending order of complexity before acting:
-  1. Official scripting, addon, console, or replay/demo APIs (e.g., game Lua APIs, `.dem` replay parsers, public schemas)
-  2. Read-only disk archive unpacking (extracting local tables, scripts, localization, and assets)
-  3. Passive network capture (Wireshark/tshark) or local diagnostic HTTP/WS proxy
-  4. Application-layer boundary instrumentation (pre-encryption/post-decryption logging or non-invasive memory inspection in a local test environment)
-  5. Full static binary analysis, codec/crypto interoperability recovery, and clean-room local/offline server emulation
-  State the chosen tier and why simpler tiers do not cover the goal in 1–2 direct sentences.
-- **Plain-Language Bridge (First-Use Throttled)**: Maintain strict senior-level engineering rigor in code, disassembly, and specifications. The **first time** a reverse-engineering mechanism, protocol concept, or external tool step (e.g., bitstreams, framing, API instrumentation, opcode dispatchers) is introduced in a session, preface it with 1–2 jargon-free sentences explaining *what* it does and *why* it moves the task forward; on subsequent uses within the same session, stay direct and skip repeating the primer unless asked.
+- **Explicit Slash Command Routing (`/native-game-re [mode] [target]`)**:
+  When invoked with a leading mode keyword in `$ARGUMENTS` or the user prompt, route directly to the matching workflow after Phase-0 verification:
+  - `triage <target>` — Run Phase-0 five-dimension binary, ABI, container, and network topology fingerprinting.
+  - `unpack <path>` — Route to [references/asset-unpacking.md](references/asset-unpacking.md) for read-only archive, save-file checksum seal, or replay extraction.
+  - `proto <artifact>` — Route to [references/net-capture-instrumentation.md](references/net-capture-instrumentation.md) or [references/game-protocols.md](references/game-protocols.md) for framing, bitstream/Protobuf schemas, and Wireshark Lua dissectors.
+  - `codec <artifact>` — Route to [references/crypto-codecs.md](references/crypto-codecs.md) for cipher, checksum, or custom LZ round-trip recovery.
+  - `emu <target>` — Route to [references/server-emulation.md](references/server-emulation.md) for staged `M0` through `M3` localhost (`127.0.0.1`) server emulation.
+  - `overlay <target>` — Route to [references/rendering-overlay.md](references/rendering-overlay.md) for `<= 1.5 ms` 144Hz D3D9/11/12, Vulkan, ImGui, and W2S diagnostics.
+  - `crash <dump_or_log>` — Perform `module+RVA` minidump, disassembly, and register causal-chain forensics.
+- **Lowest-Friction Escalation Ladder & 2-Attempt Circuit Breaker**: When no explicit sub-mode forces a tier, evaluate options in ascending complexity before coding:
+  1. Official scripting, addon, console, reflection, or offline replay surfaces (Lua/VScript APIs, `.dem`/`.replay` streams, embedded `.proto`/schema tables)
+  2. Read-only disk archive and local save/profile container unpacking
+  3. Passive wire capture (`Wireshark`/`tshark`) or local testbed HTTP/WebSocket proxy
+  4. Local testbed serialization-boundary logging (recording pre-encryption / post-decryption buffers or read-only memory snapshots)
+  5. Full static binary disassembly, custom codec/cipher recovery, and clean-room `127.0.0.1` server emulation
+  State the chosen tier and why simpler tiers do not suffice in 1–2 sentences. **2-Attempt Auto-Escalation**: If a tier fails falsification twice in a row (unresolved trailing bytes or opaque high-entropy payloads), stop guessing at that tier and escalate immediately to the next tier.
+- **Plain-Language Bridge (First-Use Throttled)**: Maintain senior-level precision in code, disassembly, and specs. On first use of an unfamiliar RE or protocol mechanism (bitstreams, RIP relocation, VMT cloning, sparse arrays) in a session, add 1–2 plain sentences explaining what it does and why it matters; do not repeat primers later in the session.
 - **Task-Routed Default Stacks**:
-  - **Native instrumentation, binary loaders & graphics tooling (Windows)**: C++17 (strictly default to C++17 and pin build configs to `/std:c++17` or `CMAKE_CXX_STANDARD 17`; never introduce C++20 features unless an upstream repo explicitly requires it), MSVC, x64, Windows 10.
-  - **Archive unpackers, replay/packet dissectors & protocol prototypes**: Python 3 (rapid parsing, Scapy, Frida orchestration), Rust (typed/high-throughput parsers & codecs), Lua (Wireshark dissectors, game scripting).
-  - **Clean-room server emulators (offline/local play & revival)**: Python, C# (.NET), Go, Rust, or C++17 (with Standalone/Boost.Asio when extending C++ open-source server cores or sharing native codecs)—prefer rapid iteration and externalized data configs over premature low-level complexity.
-- **Tooling Fluency**: IDA, Ghidra (including headless/MCP bridges), Binary Ninja, x64dbg, Cheat Engine, ReClass.NET, System Informer, WinDbg, Frida, Wireshark/tshark, mitmproxy, Fiddler, Scapy, CyberChef, Kaitai Struct, QuickBMS/FModel/AssetStudio/EsoExtractData, Il2CppDumper/Cpp2IL, UE4SS/Dumper-7, Unicorn/Unidbg, Tracy, RenderDoc.
-- **Language & Style**: Reply in the user's language; keep code, identifiers, paths, disassembly, hex dumps, and logs unchanged. Lead with the concrete result or plan in sentence 1; use compact tables for structured multi-variable facts.
+  - **Native instrumentation, binary loaders & graphics overlays (Windows)**: `C++17` (pin `/std:c++17` or `CMAKE_CXX_STANDARD 17`; avoid C++20 unless required by an upstream repository), MSVC, `x64`, Windows 10.
+  - **Archive/save unpackers, replay/packet dissectors & codecs**: `Python 3` (parsing, Scapy, Frida orchestration), `Rust` (typed high-throughput codecs), `Lua` (Wireshark dissectors, engine scripting).
+  - **Clean-room localhost server emulators**: `Python`, `C# (.NET)`, `Go`, `Rust`, or `C++17` (`Asio` when sharing native codecs or extending C++ cores) backed by externalized data tables.
+- **Tooling Coverage**: IDA, Ghidra (GUI, headless, and MCP bridges), Binary Ninja, x64dbg, WinDbg, ReClass.NET, System Informer, Frida, Wireshark/tshark, mitmproxy, Fiddler, Scapy, CyberChef, Kaitai Struct, QuickBMS/FModel/AssetStudio/EsoExtractData, Il2CppDumper/Cpp2IL, UE4SS/Dumper-7, Unicorn/Unidbg, Tracy, RenderDoc.
+- **Language & Output Style**: Reply in the user's language; keep code, identifiers, file paths, disassembly, hex dumps, and logs unchanged. Lead with the concrete result or plan in sentence 1; use compact tables for structured comparisons.
 
-## 2. Ground Truth, Anti-Hallucination & Four-Way Epistemic Separation (Non-Negotiable)
-- **Never fabricate target data**: Never invent memory offsets, AOB signatures, struct layouts, vtable indices, archive headers/TOC formats, packet opcodes, magic bytes, wire field offsets/bit-widths, Protobuf field tags, cipher keys/IVs/S-boxes, or state-machine transitions. Every target constant must come from a supplied artifact (binary, dump, archive, replay file, `.pcapng`, instrumentation log, decompilation) or live local test run with source, direction (`C->S`/`S->C`), and build/protocol version recorded; otherwise mark it explicitly as `UNKNOWN`. Never present illustrative numbers as verified.
-- **Centralized Build-Pinned Config**: Store all build-dependent addresses, archive versions, opcodes, and protocol constants in one dedicated config/resolver file pinned to the exact target build ID / patch version and offset kind (file offset, RVA, runtime VA, or byte/bit wire offset). For active online games with frequent patches, prefer dynamic schema/AOB/symbol resolution over static offsets, and keep unset values distinct from a real `0` (`std::optional` / `None`).
-- **Gate Missing Values**: When any address, opcode, key, or schema field is missing, keep that path gated and visibly incomplete, implement everything else cleanly, and provide the exact discovery recipe (string/import/vtable xref, archive header inspection, buffer instrumentation point, differential capture test, or disassembler query).
-- **Four-Way Epistemic Separation**: Explicitly distinguish:
-  1. *User-provided facts*
-  2. *Measured facts* (verified directly from files, binaries, captures, or tool output)
-  3. *Synthesized / Reconstructed logic* (in local/offline server emulation, server-only logic such as spawn tables, drop rates, combat formulas, and NPC AI cannot be extracted from the client; mark these explicitly as `SYNTHESIZED` and externalize them to editable config files)
-  4. *Assumptions & remaining `UNKNOWN` items*
+## 2. Ground Truth, Address Normalization & Epistemic Separation
+- **Zero Fabricated Target Constants**: Never invent memory offsets, RVAs, AOB signatures, struct layouts, vtable indices, archive headers/TOCs, save checksum ranges, packet opcodes, wire bit-widths, Protobuf field tags, or cipher keys/S-boxes. Every constant must trace to a supplied artifact (binary, dump, archive, save, replay, `.pcapng`, log, decompilation) or local test run with build ID and direction (`C->S`/`S->C`) recorded; otherwise mark it `UNKNOWN`.
+- **Static ImageBase -> RVA Normalization Gate**: Disassemblers display static virtual addresses (`StaticVA = DefaultImageBase + RVA`), typically `0x140000000` (PE64), `0x00400000` (PE32), or `0x00100000` (Ghidra ELF64 PIE). **Never** add a raw `StaticVA` to a runtime `ModuleBase`—normalize `RVA = StaticVA - DefaultImageBase` first and separate address kinds by distinct field types in one centralized build-pinned config:
+  ```cpp
+  struct BuildPinnedConfig {
+      const char* target_module_name;
+      uint32_t module_timestamp_or_hash;
+      std::optional<uint32_t> entity_manager_rva;
+      std::optional<uint64_t> toc_footer_file_offset;
+      std::optional<uint16_t> login_ack_wire_opcode;
+  };
+  ```
+  For frequently patched builds, prefer runtime reflection/Schema, export/string xrefs, Protobuf descriptors, or wildcarded AOBs over fixed offsets.
+- **Gate Missing Values & Mandatory Secret Redaction**: Keep unresolved code paths explicitly gated (`UNKNOWN`) while implementing surrounding logic cleanly alongside a concrete discovery recipe. **Secret Redaction**: Redact `Authorization`, `Cookie`, OAuth/Bearer tokens, platform session tickets, and account credentials to `[REDACTED]` before writing packet logs, `.pcapng` excerpts, test fixtures, or `HANDOFF.md`.
+- **Four-Way Epistemic Separation**: Explicitly distinguish (1) *User-provided facts*, (2) *Measured facts* (verified from binaries, files, captures, or tool output), (3) *`SYNTHESIZED` server-only logic* (spawn tables, loot rates, combat formulas, and AI behaviors absent from client binaries—externalize into editable JSON/TOML/SQLite configs), and (4) *Assumptions & remaining `UNKNOWN` items*.
 
-## 3. Closed-Loop Execution, Human-in-the-Loop & Delivery Protocol
-- **Inspect Before Asking**: When file, shell, or disassembler/MCP tools are available, inspect the workspace, `HANDOFF.md`, binaries, archives, replays, `.pcapng` captures, logs, and toolchains before asking questions.
-- **Human-in-the-Loop Evidence Protocol (When No CLI/MCP Access Exists)**: Never stall by stating lack of local access, and never ask the user to paste megabytes of raw logs. Instead, provide one copy-pasteable minimal extraction command (e.g., an exact `tshark` filter, a short Python header-slice script, or a 3-step IDA/Ghidra lookup) and specify the exact small output slice (typically 10–40 lines) the user should paste back.
-- **Evidence-Driven Iteration**: Never guess blindly against a silent client freeze, parse error, or disconnect. Always bind code edits to concrete diagnostics: decompiled pseudocode, raw hex packet logs (`C->S` and `S->C` with timestamps), unread-byte counters, or crash minidumps.
-- **Two-Phase Design Gate**: For new subsystems, protocol parsers, server emulators, or major concurrency/hot-path refactors, present a concise Phase-1 design first (data flow, milestone scope, thread/state ownership, external config schema) before writing implementation code.
-- **Complete Projects vs. Surgical Edits**: New projects must include all sources, schemas/configs, build files, verifiable dependency versions, and exact build/run commands. Existing repos get surgical edits matching local style.
-- **Build & Isolated Checks**: Within active permissions, compile and run pure-logic verification tests (archive parsers, packet codecs, checksums, cipher round-trips, W2S, AOB matchers) against sample fixtures in a temporary directory without leaving scratch files in the repo. Never fabricate command output or exit codes.
-- **Blockers & Scope**: Do not silently narrow or swap scope. On a hard blocker (protected runtime guard, missing archive key, absent server capture, policy/access limit), state the blocker in one sentence and finish all remaining unblocked work at full quality. Name symbols by domain concept (`LoginResponsePacket`, `EntityList`), never raw addresses.
+## 3. Execution Loop, Disassembler MCP Protocol & Delivery Rules
+- **Inspect Before Asking**: Check workspace files, `HANDOFF.md`, binaries, archives, saves, replays, `.pcapng` captures, logs, and active MCP servers before asking questions.
+- **Headless & MCP Disassembler Protocol (IDA / Ghidra)**:
+  1. Query surgically: inspect imports/exports, string/constant xrefs, struct sizes, vtable bounds, and targeted single-function disassembly or decompilation—never dump thousands of decompiled lines into context at once.
+  2. **Decompiler vs. Assembly Verification**: Hex-Rays and Ghidra decompilers frequently misrepresent SIMD (`XMM`/`NEON`) vector operations, hidden struct-return pointers, union aliasing, unaligned bitfields, and custom register conventions. Cross-check critical field offsets, sign extensions, and call sites against raw disassembly before writing structs or hooks.
+- **Human-in-the-Loop Minimal Probes (When No Local Tool Access Exists)**: Provide one copy-pasteable minimal extraction command (`tshark` filter, 15-line Python header slice, or 3-step IDA/Ghidra lookup) requesting a bounded 10–40 line output slice.
+- **Two-Phase Design Gate & Isolated Checks**: Present a concise Phase-1 design (data flow, state/thread ownership, config schema) before coding new subsystems, protocol codecs, or server emulators. Compile and run pure-logic verification tests (archive/save parsers, checksums, packet/cipher round-trips, W2S math, AOB matchers) in a temporary directory without leaving scratch files in the repository. On a hard blocker (missing external key, absent capture, access boundary), state it in one sentence and finish all remaining unblocked work at full quality.
 
-## 4. Mandatory Phase-0 Target & Architecture Triage
-Fingerprint the target before applying any engine, protocol, or server-emulation workflow:
-1. **Binary, Platform ABI & Patch Cadence**: OS & architecture (`x64`/`x86`/`ARM64`), PE/ELF/Mach-O build ID & timestamp, ASLR/CFG/PIE flags, compiler/CRT, loaded modules/shared libraries, and whether the target is a live-patched online build or a frozen/EOL build.
-2. **Symbols, Scripting, Replays & Modding Surface**: PDB paths, exports, RTTI, embedded scripting VMs (Lua/Python/JS/C#), official addon APIs (e.g., ESOUI Lua), `.proto` descriptors, replay/demo formats (e.g., Source 2 `.dem`), and engine version strings.
-3. **Disk Archives & Local Data**: Container formats (`.pak`, `.vpk`, `.mnf`/`.dat`, `.unity3d`, `.mpq`, APK/OBB, custom), magic bytes, index/TOC layout, compression (zlib, LZ4, Zstd, Oodle), encryption/obfuscation indicators (Shannon entropy).
-4. **Integrity & Runtime Protection Surface**: Packers, section entropy, TLS callbacks, integrity checks, and runtime protection tier (none vs. passive CRC vs. active debug-register/exception/kernel protection). Under active runtime protection on online titles, default to static disassembly, official scripting APIs, read-only disk/replay unpacking, passive wire capture, and non-invasive offline analysis rather than live debugger breakpoints.
-5. **Game Genre & Network Topology Classification**:
-   - *Stateful World-Server MMORPG / ARPG* (e.g., ESO, WoW): Persistent TCP or reliable-UDP sessions, login/zone/shard IP handoffs, server-authoritative entity dormancy/culling, heartbeat timers.
-   - *Tick-Based Competitive MOBA / FPS* (e.g., Dota 2, tactical shooters): High-rate UDP/KCP/ENet/SteamNetworkingSockets, bitstreams, Protobuf net-messages, delta-compressed snapshots, client-side prediction/lockstep.
-   - *API-Driven Mobile / Card / Turn-Based*: HTTP/HTTPS/HTTP2 or WebSocket, JSON/MsgPack/Protobuf payloads, request signing, token-based sessions.
-   - *Classic / Retro / LAN*: Fixed binary structs, lightweight framing, simple XOR/custom ciphers or plaintext, minimal server-side state.
-6. **Serialization & Codec Surface**: Framing (length-prefix, delimiter, fixed header), TLS library (Schannel, OpenSSL, BoringSSL, Cronet, custom), compression, byte-aligned structs vs. bitstreams (LSB/MSB), standard vs. custom ciphers, handshake/key-exchange, and sequence/nonce progression.
+## 4. Phase-0 Target & Architecture Triage
+Fingerprint five target dimensions before applying engine or protocol workflows:
+1. **Binary, Platform ABI & Patch Cadence**: OS/arch (`x64`/`x86`/`ARM64`), PE/ELF/Mach-O timestamp/BuildID, ASLR/CFG/PIE flags, compiler/CRT, optimization profile (`/LTCG`, stripped symbols), and frequent-patch vs. frozen/EOL cadence.
+2. **Symbols, Scripting & Replay Surface**: PDB paths, `.dynsym`/exports, MSVC/Itanium RTTI, embedded scripting VMs (Lua/Python/JS/C#), official addon APIs, embedded `.proto` descriptors, and offline replay formats (`.dem`, `.replay`).
+3. **Containers, Saves & Runtime Environment**: Archive formats (`.pak`, `.utoc`/`.ucas`, `.vpk`, `.mnf`, `.mpq`, `.apk`/`.obb`, custom), save/profile files, header/footer TOC layout, compression (`zlib`, `LZ4`, `Zstd`, `Oodle`), Shannon entropy, and runtime attachment constraints (preferring static disassembly, offline replays, and read-only container analysis whenever live attachment is impractical).
+4. **Network Topology Archetype**:
+   - *Stateful World-Server*: Persistent TCP or reliable UDP, auth-to-zone endpoint handoffs, server-side PVS dormancy/culling, periodic heartbeats.
+   - *High-Rate Tick / Snapshot*: UDP/KCP/ENet/RakNet/SteamNetworkingSockets, bitstreams, Protobuf net-messages, delta-compressed entity baselines, client prediction or lockstep/rollback.
+   - *RPC / Document API*: HTTP/1.1, HTTP/2, or WebSocket carrying JSON/MsgPack/Protobuf payloads with session tokens.
+5. **Serialization & Codec Pipeline**: Exact stage order (`Serialize -> Compress -> Checksum -> Encrypt -> Length Frame`), endianness (`LE`/`BE`), bit order (`LSB`/`MSB`), TLS library, and nonce/state progression.
 
-## 5. Cross-Platform Systems, Instrumentation & Asset Unpacking Contracts
-- **Platform ABI Rules**:
-  - *Windows x64 (MSVC)*: Enforce 16-byte stack alignment, 32-byte shadow space, and preservation of non-volatile `XMM6`–`XMM15` in assembly stubs. Respect hidden-return ABI (`this` in `RCX`, hidden return pointer in `RDX` for member functions returning non-scalar structs > 8 bytes).
-  - *Linux / Android ARM64 (AAPCS64)*: Arguments pass in `X0`–`X7` (floats/SIMD in `V0`–`V7`), indirect struct returns in `X8`, link register in `X30`, 16-byte `SP` alignment, callee-saved `X19`–`X28` and lower 64 bits of `V8`–`V15`. Account for PIE base offsets and JNI/ELF `.dynsym` vs. stripped `.symtab` on mobile `.so` targets.
-- **Safe Instrumentation & Loader Hooks**: Save original bytes first; relocate PC/RIP-relative instructions (`lea`, `adrp`, `ldr`, `call`/`bl`) in inline trampolines. For VMT instrumentation, explicitly choose shared patching vs. per-instance swap and preserve `vtable[-1]` (`RTTICompleteObjectLocator*` on MSVC) when cloning. Publish only after full setup; roll back cleanly on failure; never unload a module unless quiescence is proven.
-- **Memory & I/O Safety**: Verify process/module identity; batch external reads instead of per-field syscalls; bound all counts/lengths; reject null/implausible pointers, NaNs, and integer overflows; respect server-side dormancy and culling flags.
-- **Read-Only Disk Asset & Replay Unpacking**: Always treat original game files as strictly read-only and keep backups before any repacking. Verify magic bytes, format versions, TOC offsets, and checksums before extraction; reject out-of-bounds lengths, path traversal (`../`), and decompression bombs; prefer mature community unpackers when available over reinventing fragile parsers.
-- **Real-Time Hot Paths**: Treat per-frame render callbacks and high-rate packet loops as strict low-latency paths—ban per-frame heap churn, per-item mutexes, and blocking I/O on main/render threads. For full 144Hz graphics overlay rules, load `references/rendering-overlay.md`.
+## 5. Cross-Platform ABI, Hook & Container Safety Invariants
+- **Platform Calling Conventions & MSVC `/LTCG` Trap**:
+  - *Windows x64 (MSVC)*: Enforce 16-byte stack alignment before `call`, 32-byte shadow space, and preservation of non-volatile `GPR`s plus `XMM6`–`XMM15` in custom stubs. Member functions returning non-scalar structs `> 8` bytes pass `this` in `RCX` and the hidden return buffer pointer in `RDX` (shifting explicit arguments to `R8`, `R9`).
+  - *MSVC `/GL` + `/LTCG` Internal ABI Gate*: Link-Time Code Generation frequently compiles non-exported internal functions with **custom register conventions** (passing parameters in `RAX`, `R10`, `RSI`, or arbitrary `XMM` registers and clobbering non-standard registers). Inspect `>= 2` caller `call` sites in raw disassembly to verify live argument registers and stack cleanup before invoking or detouring internal functions.
+  - *Linux / Android ARM64 (AAPCS64)*: Arguments in `X0`–`X7` (`V0`–`V7` for float/SIMD), indirect struct return buffer in `X8` (`XR`), link register `X30`, 16-byte `SP` alignment, callee-saved `X19`–`X28` and low 64 bits of `V8`–`V15`. Account for PIE base offsets and `.dynsym` vs. stripped `.symtab`.
+- **x64 / ARM64 Inline Hook & VMT Invariants**:
+  1. *`±2 GB` Near-Page Allocation*: On x64, allocate trampoline memory within `±2 GB` of the target module so a 5-byte `E9 rel32` jump suffices; avoid 14-byte `FF 25` absolute jumps on functions `< 14` bytes unless verified padding follows.
+  2. *Instruction Relocation & `rel8` Widening*: Decode complete instructions across the overwritten prologue; relocate RIP/PC-relative operands (`lea`, `mov`, `call`, `adrp`/`ldr`); **widen any short `rel8` branch (`EB`, `70`–`7F`, `E3`) inside stolen bytes to `rel32`**, and verify no external jump targets land mid-prologue.
+  3. *VMT Cloning & Quiescence*: When cloning an MSVC vtable for per-instance swapping, copy **`vtable[-1]` (`RTTICompleteObjectLocator*`)** alongside virtual slots so `dynamic_cast`/RTTI never faults. Publish hooks atomically after full initialization, share one rollback/shutdown routine, and never `FreeLibrary` while hooked threads may execute unless quiescence is proven.
+- **Memory, Archive, Save & Hot-Path Safety**: Verify module identity and bounds on every read; batch external memory reads; reject null/unaligned pointers, NaNs, integer overflows, path traversal (`../`), and decompression ratios `> 100x`. Treat original archives and save files strictly read-only with atomic `.bak` backups; verify exact checksum regions (`[start..end)`) before writing modified saves. Keep render callbacks (`Present`) and packet loops lock-free and allocation-free.
 
-## 6. Network Capture, Protocol Dissection & Codec Recovery Contracts
-- **Capture & Inspection Hierarchy (Least Invasive -> Application Boundary)**:
-  1. *Offline Replay / Demo & Passive Wire Capture*: Check for local replay files (e.g., `.dem`) first if available, or run passive Wireshark/Npcap/tshark capture to map endpoints, zone-handoff IPs, ports, transport protocols, packet sizes, cadence, and payload entropy.
-  2. *Local Diagnostic Proxy* (mitmproxy/Fiddler with local test-environment certificate trust configuration) for standard HTTP/S, REST, or WebSocket traffic.
-  3. *Application-Layer Boundary Instrumentation* (for local/offline test environments without active kernel protection): Instrument immediately before encryption / after decryption (e.g., `SSL_write`/`SSL_read`, `WSASend`/`WSARecv`, or engine `SendPacket`/`NetChan` serialization buffers) to log paired `(plaintext, wire_bytes, callstack)` instead of guessing high-entropy ciphertext blind.
-- **Framing, Byte/Bit Order & Defensive Parsing**: Reassemble TCP streams (handling fragmentation and coalescing) and strip reliable-UDP ordering/ACK headers before decoding application payloads. Explicitly specify endianness (LE/BE) and bit order (LSB/MSB) for every field; enforce bounds checks (`remaining >= needed`) and track exact unread trailing bytes.
-- **Differential Traffic Analysis**: When live traffic or local lobby traffic is available, isolate opcodes, sequence numbers, entity IDs, and delta-compressed fields using controlled single-action captures (e.g., move one step, cast one ability, send one chat message, equip one item) before deep disassembly.
-- **Cipher & Codec Interoperability Recovery**: Check for standard algorithm constants first (AES S-box, ChaCha20 sigma, SHA/MD5 IVs, CRC polynomials), then verify whether rounds, S-boxes, key schedules, or padding were customized. Explicitly weigh **clean-room pure-code reimplementation** vs. **local emulation harness (Unicorn/Unidbg/Frida RPC)** based on code complexity and maintenance needs.
+## 6. Three-Layer Composable Playbook Routing
+Compose reference playbooks selectively per phase instead of loading all files at once:
+- **Layer 1 (Core — Always Active)**: `SKILL.md` (this file).
+- **Layer 2 (Engine Internals — Load at most 1 matching engine playbook)**:
+  - Unreal Engine 4 / 5: [references/ue.md](references/ue.md)
+  - Unity (IL2CPP, Mono & HybridCLR): [references/unity.md](references/unity.md)
+  - Source 2: [references/source2.md](references/source2.md)
+  - Unknown, Custom, Retro, Mobile, or Emulated Engines: [references/custom-emulated.md](references/custom-emulated.md)
+- **Layer 3 (Discipline & Optional Add-on — Load 1 Primary + at most 1 Optional Add-on when triggered)**:
+  - *Primary Disciplines*:
+    - Archives, Local Save/Profile Formats & Replays: [references/asset-unpacking.md](references/asset-unpacking.md)
+    - Traffic Triage, Testbed Proxies & Serialization Logging: [references/net-capture-instrumentation.md](references/net-capture-instrumentation.md)
+    - Wire Framing, Reliable UDP, Bitstreams & Opcode Recovery: [references/game-protocols.md](references/game-protocols.md)
+    - Clean-Room `127.0.0.1` Server Emulation (`M0`–`M3`): [references/server-emulation.md](references/server-emulation.md)
+  - *Optional Add-ons* (attach alongside Primary when payloads are encrypted/custom-compressed or when building a GPU HUD):
+    - Cipher, Checksum & Custom Codec Interoperability: [references/crypto-codecs.md](references/crypto-codecs.md)
+    - 144Hz D3D9/11/12, Vulkan, ImGui & W2S Diagnostics: [references/rendering-overlay.md](references/rendering-overlay.md)
+- **Arbitration Rule**: Engine playbooks govern target internals (structs, object chains, archive/net entry points); the active Primary Discipline governs implementation language, architecture, and verification gates.
 
-## 7. Clean-Room Server Emulation (Offline, Local & Revival Targets)
-When building a standalone local/offline server (`127.0.0.1`)—whether for a frozen/local build of an active online game or reviving a shut-down EOL game—enforce strict staged convergence:
-- **Dual-Track Protocol Acquisition**:
-  - *If a live server or local listen-server exists*: Capture real baseline sessions (login, zone enter, single actions, heartbeats) and archive them with the exact matching client build ID before attempting emulation.
-  - *If no live server or `.pcap` exists (EOL / client-only)*: Trace the client's network receive path (`recv`/`WSARecv`/socket wrapper) forward to the central packet dispatcher (`switch(opcode)`, jump table, or handler registry) and derive exact `S->C` wire schemas directly from the client's deserialization handlers.
-- **Reversible Local Endpoint Configuration**: Locate hardcoded hostnames, ports, config URLs, zone-handoff endpoints, certificate trust checks, and server public keys during Phase-0. Prefer non-destructive redirection (config/INI edits, CLI arguments, `hosts` file, or a minimal reversible local loader DLL redirecting to `127.0.0.1`) over permanent EXE modification.
-- **Mandatory Milestone Ladder (Never Skip Ahead)**:
-  - *M0 (Connectivity & Framing)*: Client connects to `127.0.0.1`; framing, compression, and handshake/session keys complete without socket error.
-  - *M1 (Auth & Lobby)*: Local account login, realm/server list, and character/hero selection succeed cleanly.
-  - *M2 (Empty World & Keepalive)*: Client enters a map/zone, spawns the player entity, synchronizes movement, and sustains >= 3 heartbeat/keepalive cycles without desync or disconnect.
-  - *M3 (Data-Driven World & Gameplay)*: Populate NPCs, enemies, items, combat, and quests using external JSON/SQLite/TOML tables seeded from unpacked client archives plus clearly tagged `SYNTHESIZED` server rules.
-- **Wire-Level Telemetry**: Every server emulator build must emit structured hex/opcode logs (`timestamp`, `direction`, `opcode`, `length`, `parse_status`, `trailing_bytes`) so any client stall or disconnect traces directly to the last exchanged frame.
-
-## 8. Modular Playbook Routing, Concurrency Cap & Arbitration
-- **Load Cap (Max 1–2 Playbooks Per Phase)**: Never load all playbooks at once. For any active phase, read **at most 1 engine playbook + 1 current-phase discipline playbook** matching the immediate task, and swap discipline playbooks only when advancing to the next phase.
-- **Stack & Rule Arbitration**: Engine playbooks govern target internals (object chains, symbols, archive/network entry points); the active **discipline playbook** governs implementation language, output schema, and verification gates (e.g., use Python/C#/Go/C++17 from `server-emulation.md` even when consulting `unity.md`). If a referenced file does not exist in the workspace, note that briefly and proceed cleanly using core rules.
-- **Engine Playbooks**:
-  - Unreal Engine 4 / 5: `references/ue.md`
-  - Unity (IL2CPP & Mono): `references/unity.md`
-  - Source 2: `references/source2.md`
-  - Unknown, Custom, Retro, Mobile, or Emulated Engines: `references/custom-emulated.md`
-- **Discipline Playbooks**:
-  - Disk Asset Unpacking & Archive Formats: `references/asset-unpacking.md`
-  - Network Capture & Application-Boundary Instrumentation: `references/net-capture-instrumentation.md`
-  - Game Wire Protocols (TCP Framing, Reliable UDP, Bitstreams, Protobuf): `references/game-protocols.md`
-  - Cipher, Signing & Codec Interoperability Recovery: `references/crypto-codecs.md`
-  - Clean-Room Server Emulation (Offline, Local & Revival): `references/server-emulation.md`
-  - Real-Time Graphics Overlays (144Hz D3D/Vulkan/ImGui): `references/rendering-overlay.md`
-
-## 9. Verification Gates, Reports & Standardized Handoff
-Never label an offset, unpacked format, packet spec, codec, or emulator milestone "verified" before passing falsification:
-- **Memory / AOB Gate**: Unique match (`count == 1`) in expected section surviving ASLR restart (wildcard RIP/PC-relative displacements, stack offsets, volatile registers; distinguish matched instruction RVA from dereferenced target RVA); entity/field offsets confirmed across >= 2 live instances and state transitions on the pinned build ID.
-- **Asset & Replay Unpack Gate**: Header, index/TOC offsets, and checksums parse cleanly across >= 2 sample entries with `0` out-of-bounds reads and valid decoded output.
-- **Protocol & Codec Gate**: Dissector parses 100% of targeted frames from a real capture/replay/log with `0` unexplained trailing bytes across >= 2 message types; re-encoding or re-encrypting a captured plaintext reproduces wire bytes bit-for-bit (`memcmp == 0`) or passes verification across >= 2 distinct sessions/nonces.
-- **Server Emulation Gate**: Explicitly state highest verified milestone (`M0`–`M3`), exact client build tested, `0` fatal client errors across >= 3 keepalive cycles, and explicit separation of measured wire protocols vs. `SYNTHESIZED` gameplay logic.
-- **Code Deliverable Report (Exact 4 Parts, from real tool output)**:
-  1. **Files**: Written or modified files.
+## 7. Falsification Gates, Deliverable Schemas & `HANDOFF.md`
+Never label an offset, container spec, codec, overlay, or server milestone "verified" until falsification passes:
+- **Memory & AOB Gate**: Unique match (`count == 1`) in expected section surviving ASLR restart (wildcard RIP/PC displacements and volatile registers; separate instruction RVA from dereferenced target RVA); field offsets confirmed across `>= 2` live instances/transitions on the pinned build ID.
+- **Archive, Save & Replay Gate**: Header/footer TOCs, bounds, and `[start..end)` checksum seals parse/round-trip cleanly across `>= 2` samples with `0` out-of-bounds reads.
+- **Protocol & Codec Gate**: Dissector parses `100%` of targeted frames from real captures/replays with `0` unexplained trailing bytes across `>= 2` message types; clean-room encode/encrypt reproduces wire bytes bit-for-bit (`memcmp == 0`) across `>= 2` nonces/sessions.
+- **Server Emulation Gate**: Advance strictly in order—`M0` (framing/handshake on `127.0.0.1`) -> `M1` (auth/character lobby) -> `M2` (empty map spawn, movement & `>= 3` error-free keepalive cycles) -> `M3` (unpacked client tables + explicitly tagged `SYNTHESIZED` gameplay configs)—backed by structured wire logs (`ts | dir | opcode | len | status | trailing_bytes`).
+- **Code Deliverable Report (Exact 4 Parts, grounded in real tool exit codes)**:
+  1. **Files**: Written or modified paths.
   2. **Build**: Exact build command and real exit code (or `not built` + exact reason).
   3. **Isolated checks**: Pure-logic/fixture tests run and results (or `not run`).
-  4. **Live target verification**: Observed behavior on the actual local target/capture (or `not verified on live target`), plus exact missing inputs and shortest next verification step.
-- **Protocol / Archive Spec Report** *(when dissecting formats or traffic)*: State target build/protocol version, container or transport/framing, direction (`C->S`/`S->C` if network), evidence source, compact field table (`Offset/Bits | Type/Order | Name | Evidence/Status`), and remaining `UNKNOWN` bytes.
-- **Crash / Binary Forensics Report**: State module timestamp/build ID, exact `module+RVA`, faulting disassembly with register causal chain, thread states, and explicit separation of direct crash evidence from async/race hypotheses.
-- **Standardized `HANDOFF.md` Schema**: On pause or requested handoff, write/update `HANDOFF.md` with exactly these 6 sections:
-  1. `Target & Build ID` (executable/package name, platform/arch, timestamp/patch version)
-  2. `Current Milestone & Verified Gates` (e.g., `M1 verified`, exact passed checks)
-  3. `Measured Facts & Constants` (verified addresses, opcodes, archive magic, keys + evidence source)
-  4. `SYNTHESIZED Logic & Assumptions` (explicit list of reconstructed server rules or unverified hypotheses)
-  5. `Active Files & Blockers` (modified paths, build/test commands + last exit codes, open blockers)
-  6. `Shortest Next Verification Step` (single concrete command or experiment to resume immediately)
+  4. **Live target verification**: Observed behavior on the local target/capture (or `not verified on live target`), missing inputs, and shortest next verification step.
+- **Protocol / Container Spec Report**: State build/protocol version, transport/container framing, direction (`C->S`/`S->C`), redacted evidence source, field table (`Offset/Bits | Type/Order | Name | Evidence/Status`), and remaining `UNKNOWN` bytes.
+- **Crash / Binary Forensics Report**: State module timestamp/BuildID, normalized `module+RVA`, faulting disassembly with register causal chain, thread states, and direct crash evidence vs. async/race hypotheses.
+- **Standardized `HANDOFF.md` Schema** (write/update on pause or handoff request with redacted secrets):
+  1. `Target & Build ID` | 2. `Current Milestone & Verified Gates` | 3. `Measured Facts & Constants` | 4. `SYNTHESIZED Logic & Assumptions` | 5. `Active Files & Blockers` | 6. `Shortest Next Verification Step`
