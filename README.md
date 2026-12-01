@@ -118,15 +118,17 @@ foreach ($dst in $targets) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
     $item = Get-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
-    if ($null -ne $item) {
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            [IO.Directory]::Delete($dst)
-        } else {
-            Remove-Item -LiteralPath $dst -Recurse -Force
-        }
+    if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        [IO.Directory]::Delete($dst)
     }
-    New-Item -ItemType Junction -Path $dst -Target $src | Out-Null
-    Write-Host "[OK] $dst -> $src"
+    if (-not (Test-Path -LiteralPath $dst)) {
+        New-Item -ItemType Directory -Path $dst -Force | Out-Null
+    }
+    & robocopy $src $dst /MIR /XD .git /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        throw "robocopy failed for $dst with exit code $LASTEXITCODE"
+    }
+    Write-Host "[OK] $dst <= $src"
 }
 ```
 
