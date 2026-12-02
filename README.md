@@ -46,7 +46,7 @@ When generating unpackers, protocol dissectors, local instrumentation, server em
 
 Repository: `https://github.com/Rockywei1/native-game-re`
 
-Each one-command installer clones (or fast-forward updates) the skill into `~/.agents/skills/native-game-re` and installs it across **Claude Code**, **OpenAI Codex CLI**, **Google Gemini CLI**, **Google Antigravity (IDE / App / CLI)**, **Cursor CLI**, and **OpenCode CLI** (symlinks on macOS/Linux; mirrored directories via `robocopy` on Windows).
+Each one-command installer clones (or fast-forward updates) the skill into `~/.agents/skills/native-game-re` and installs only runtime skill files across **Claude Code**, **OpenAI Codex CLI**, **Google Gemini CLI**, **Google Antigravity (IDE / App / CLI)**, **Cursor CLI**, and **OpenCode CLI** (excluding `.git`, `assets/`, `README.md`, and `LICENSE`).
 
 ### macOS & Linux
 
@@ -71,13 +71,15 @@ for dst in \
   "$HOME/.cursor/skills/native-game-re" \
   "$HOME/.config/opencode/skills/native-game-re"
 do
-  mkdir -p "$(dirname "$dst")"
-  if [ -L "$dst" ]; then
-    rm "$dst"
-  elif [ -e "$dst" ]; then
-    rm -rf "$dst"
-  fi
-  ln -s "$src" "$dst"
+  rm -rf "$dst"
+  mkdir -p "$dst"
+  for item in "$src"/*; do
+    name="$(basename "$item")"
+    case "$name" in
+      assets|README.md|LICENSE) continue ;;
+    esac
+    ln -s "$item" "$dst/$name"
+  done
   printf "[OK] %s -> %s\n" "$dst" "$src"
 done
 '
@@ -124,7 +126,7 @@ foreach ($dst in $targets) {
     if (-not (Test-Path -LiteralPath $dst)) {
         New-Item -ItemType Directory -Path $dst -Force | Out-Null
     }
-    & robocopy $src $dst /MIR /XD .git /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+    & robocopy $src $dst /MIR /XD .git assets /XF README.md LICENSE /NFL /NDL /NJH /NJS /NC /NS | Out-Null
     if ($LASTEXITCODE -ge 8) {
         throw "robocopy failed for $dst with exit code $LASTEXITCODE"
     }
